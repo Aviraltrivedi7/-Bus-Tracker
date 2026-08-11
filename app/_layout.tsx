@@ -88,6 +88,7 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="route/[id]" />
               <Stack.Screen name="live/[id]" />
+              <Stack.Screen name="stop/[id]" />
               <Stack.Screen name="search" />
               <Stack.Screen name="oauth/callback" />
             </Stack>

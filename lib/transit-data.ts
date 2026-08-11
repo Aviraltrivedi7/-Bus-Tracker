@@ -15,6 +15,8 @@ export type TransitRoute = {
   fare: FareStatus;
   portalCode?: string;
 };
+export type StopRouteLink = { routeId: string; routeNumber: string; routeName: string; category: TransitRoute["category"]; portalCode?: string; scheduledTime?: string };
+export type StopDirectoryEntry = { id: string; name: string; routeLinks: StopRouteLink[] };
 
 export type Stop = { id: string; name: string; nameHindi: string; amenities: string[] };
 export type Vehicle = { id: string; routeId: string; label: string; nextStopId: string; minutesAway: number; occupancy: number; capacity: number; isAccessible: boolean; isAC: boolean; status: "on-time" | "delayed" | "service-alert"; delayMinutes?: number };
@@ -88,6 +90,19 @@ export function getStatusLabel(_vehicle: Vehicle) { return "See live tracker"; }
 export function getRouteAlert(_routeId: string) { return undefined; }
 export function findRoutes(query: string) { const normalized = query.trim().toLowerCase(); return !normalized ? routes : routes.filter((route) => `${route.number} ${route.name} ${route.nameHindi} ${route.stops.map((stop) => stop.name).join(" ")}`.toLowerCase().includes(normalized)); }
 
+export function getStopDirectory() {
+  const byName = new Map<string, StopDirectoryEntry>();
+  routes.forEach((route) => route.stops.forEach((stop) => {
+    const id = slugify(stop.name);
+    const existing = byName.get(id) ?? { id, name: stop.name, routeLinks: [] };
+    existing.routeLinks.push({ routeId: route.id, routeNumber: route.number, routeName: route.name, category: route.category, portalCode: route.portalCode, scheduledTime: stop.time });
+    byName.set(id, existing);
+  }));
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+export function findStops(query: string) { const normalized = query.trim().toLowerCase(); const directory = getStopDirectory(); return !normalized ? directory : directory.filter((stop) => stop.name.toLowerCase().includes(normalized)); }
+export function getStopDirectoryEntry(stopId: string | undefined) { return getStopDirectory().find((stop) => stop.id === stopId); }
+
 export function getNextPublishedDeparture(route: TransitRoute, now = new Date()) {
   const todayMinutes = now.getHours() * 60 + now.getMinutes();
   const future = route.departures.map((time) => ({ time, minutes: parseClockTime(time) })).find((entry) => entry.minutes >= todayMinutes);
@@ -95,3 +110,4 @@ export function getNextPublishedDeparture(route: TransitRoute, now = new Date())
 }
 
 function parseClockTime(value: string) { const match = value.match(/(\d+):(\d+)\s*(AM|PM)/i); if (!match) return -1; let hour = Number(match[1]); const minute = Number(match[2]); const suffix = match[3].toUpperCase(); if (suffix === "PM" && hour !== 12) hour += 12; if (suffix === "AM" && hour === 12) hour = 0; return hour * 60 + minute; }
+function slugify(value: string) { return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }

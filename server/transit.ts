@@ -30,6 +30,7 @@ export async function getLiveTransitSnapshot(routeCode: PortalRouteCode) {
   const [vehicles, path] = await Promise.all([getCached(`live:${routeCode}`, LIVE_CACHE_MS, () => fetchPortal(`/viewlivebus?route_id=${encodeURIComponent(routeCode)}`).then(parseLiveVehicles)), getCached(`path:${routeCode}`, PATH_CACHE_MS, () => fetchPortal(`/viewbus?route_id=${encodeURIComponent(routeCode)}`).then(parseRoutePath))]);
   return { routeCode, vehicles: vehicles as LiveVehicle[], path: path as RoutePoint[], fetchedAt: new Date().toISOString(), source: "Kanpur Smart City e-Bus portal" };
 }
+export async function getLiveTransitSnapshots(routeCodes: PortalRouteCode[]) { return Promise.all(routeCodes.map((routeCode) => getLiveTransitSnapshot(routeCode))); }
 
 async function getCached<T>(key: string, ttlMs: number, load: () => Promise<T>) { const current = cache.get(key); if (current && current.expiresAt > Date.now()) return current.value as T; const value = await load(); cache.set(key, { value, expiresAt: Date.now() + ttlMs }); return value; }
 async function fetchPortal(path: string): Promise<PortalPayload> { const response = await fetch(`${PORTAL_ORIGIN}${path}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12_000) }); if (!response.ok) throw new Error(`Live portal unavailable (${response.status})`); const text = await response.text(); return JSON.parse(text) as PortalPayload; }

@@ -31,3 +31,7 @@
 - [x] Replace endpoint-only corridors with source-backed stop sequences, published schedules, fares, and timetable-based next-arrival estimates.
 - [x] Clearly distinguish timetable-based arrivals from live GPS tracking throughout the app.
 - [x] Validate the imported published data and upgraded interface before saving the timetable-tracker checkpoint.
+- [x] Add interactive live-map bus selection with a vehicle detail panel and only source-supported next-stop information.
+- [x] Build a stop-search experience that lists routes and currently active buses associated with an imported stop.
+- [x] Persist favourite stops locally and expose a practical alert/watchlist flow without claiming background notifications that are not configured.
+- [x] Validate the interactive tracker, stop discovery, and favourite-stop flows before saving the enhanced checkpoint.

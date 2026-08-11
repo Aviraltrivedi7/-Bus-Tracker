@@ -35,3 +35,9 @@ The identity uses a **deep transit navy** (`#102A43`) for confidence and navigat
 ## Interaction Principles
 
 Primary reach targets stay in the lower half of the screen where possible, with the tab bar reserving Home, Saved, Alerts, and Settings as stable destinations. Tap feedback is subtle and tactile. Empty, loading, offline, and unavailable states are explicit so the rider never mistakes illustrative content for live vehicle information. Status labels always pair color with text, preserving accessibility for all riders.
+
+## Verified Data and Official Live-Service Pattern
+
+The upgraded product will present a **source-first transit directory** rather than simulated vehicle data. A route card will state its source, route endpoint pair, data coverage, and whether a current fare or complete stop list is published. The route detail screen will distinguish between verified endpoints and the full operational stop list, which is only shown after the rider opens the authorised operator service.
+
+The live-status destination becomes a short, high-clarity handoff screen. It explains that Kanpur live GPS and ETA are delivered through the official Chalo/KCTSL partnership and the Directorate of Urban Transport’s eCityBus UP application. One prominent control opens Chalo’s Kanpur service; a secondary control opens the eCityBus UP listing. The design deliberately never shows green “live” indicators, moving markers, ETAs, or fares unless the upstream authority publishes that item with an effective date.

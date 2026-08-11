@@ -11,3 +11,12 @@
 - [x] Create a custom Bus Tracker Pro launcher icon and apply it to all app branding assets.
 - [x] Add deterministic tests for essential user flows and local persistence.
 - [x] Validate the app on mobile-compatible layouts, resolve build or type errors, and prepare the final checkpoint.
+- [x] Identify authoritative Kanpur transit sources for routes, stops, fares, and operational updates.
+- [x] Verify the geographic coverage, effective dates, and licensing of each selected dataset or public feed.
+- [x] Replace local demonstration route, stop, and fare records with traceable verified data.
+- [x] Integrate real-time vehicle or service status only where a supported authoritative source is available; otherwise show the source update time and explicit availability state.
+- [x] Enhance the data-dense route, fare, stop, and live-status UI for clearer one-handed commuter use.
+- [x] Validate data provenance, refresh behaviour, tests, and mobile layouts before saving the upgraded checkpoint.
+- [x] Implement the selected verified-data experience with route/fare source labels and explicit effective-date or availability states.
+- [x] Add a safe official live-tracking handoff to Chalo/eCityBus rather than displaying simulated vehicle positions.
+- [x] Redesign the route and live-status interface around source freshness, stop visibility, fare context, and one-handed use.

@@ -1,44 +1,9 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { router } from "expo-router";
-import { useEffect, useMemo } from "react";
+import * as Linking from "expo-linking";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { RouteBadge, SectionHeading } from "@/components/transit-ui";
-import { getRoute, serviceAlerts, type ServiceAlert } from "@/lib/transit-data";
-import { useTransitStore } from "@/lib/transit-store";
+import { DATA_REVIEWED_ON, dataSources } from "@/lib/transit-data";
 import { ScreenContainer } from "@/components/screen-container";
 
-export default function AlertsScreen() {
-  const { alertedRoutes, markAlertsRead, toggleRouteAlert } = useTransitStore();
-  useEffect(() => { markAlertsRead(); }, [markAlertsRead]);
-  const plannedAlerts = useMemo(() => alertedRoutes.map((routeId) => ({ id: `reminder-${routeId}`, routeId, severity: "info" as const, title: "Arrival reminder enabled", detail: "We will keep this route in your in-app alerts list.", updatedLabel: "Your preference" })), [alertedRoutes]);
-  const allAlerts = [...plannedAlerts, ...serviceAlerts];
-
-  return (
-    <ScreenContainer className="flex-1">
-      <FlatList
-        data={allAlerts}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={<View><Text style={styles.kicker}>STAY INFORMED</Text><Text style={styles.title}>Alerts</Text><Text style={styles.subtitle}>Service notes and your saved arrival reminders.</Text><SectionHeading title="Latest updates" /></View>}
-        renderItem={({ item }) => <AlertCard alert={item} onRemove={item.id.startsWith("reminder-") ? () => toggleRouteAlert(item.routeId) : undefined} />}
-        ListEmptyComponent={<View style={styles.empty}><MaterialIcons name="notifications-none" size={29} color="#1479E8" /><Text style={styles.emptyTitle}>All quiet for now</Text><Text style={styles.emptyCopy}>Route notices and arrival reminders will appear here.</Text></View>}
-        ListFooterComponent={<View style={styles.help}><Text style={styles.helpTitle}>About this demo</Text><Text style={styles.helpCopy}>These notices are local sample data. Enabling an arrival reminder stores it in the app but does not send a device notification.</Text><Pressable onPress={() => router.push("/search" as never)}><Text style={styles.helpAction}>Browse routes</Text></Pressable></View>}
-      />
-    </ScreenContainer>
-  );
-}
-
-function AlertCard({ alert, onRemove }: { alert: ServiceAlert; onRemove?: () => void }) {
-  const route = getRoute(alert.routeId);
-  if (!route) return null;
-  const warning = alert.severity === "warning";
-  return <Pressable onPress={() => router.push(`/route/${route.id}` as never)} style={({ pressed }) => [styles.card, warning && styles.cardWarning, pressed && styles.pressed]}><View style={styles.cardHeader}><View style={styles.alertIcon}>{<MaterialIcons name={warning ? "warning-amber" : "notifications-active"} size={20} color={warning ? "#E38216" : "#1479E8"} />}</View><View style={styles.cardMain}><View style={styles.routeLine}><RouteBadge route={route} compact /><Text style={styles.updated}>{alert.updatedLabel}</Text>{onRemove ? <Pressable onPress={onRemove} hitSlop={8}><MaterialIcons name="close" size={18} color="#829AB1" /></Pressable> : null}</View><Text style={styles.alertTitle}>{alert.title}</Text><Text style={styles.alertDetail}>{alert.detail}</Text></View></View></Pressable>;
-}
-
-const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 32, flexGrow: 1 }, kicker: { color: "#52708D", letterSpacing: 1.2, fontWeight: "800", fontSize: 11, marginTop: 8 }, title: { color: "#102A43", fontSize: 28, fontWeight: "800", letterSpacing: -0.6, marginTop: 7 }, subtitle: { color: "#627D98", fontSize: 15, lineHeight: 21, marginTop: 6, marginBottom: 22 },
-  card: { borderRadius: 18, borderWidth: 1, borderColor: "#D8E9FA", backgroundColor: "#FFFFFF", padding: 14, marginBottom: 11 }, cardWarning: { borderColor: "#F8D7A9", backgroundColor: "#FFFDF8" }, cardHeader: { flexDirection: "row", gap: 11 }, alertIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: "#EFF7FF", alignItems: "center", justifyContent: "center" }, cardMain: { flex: 1 }, routeLine: { flexDirection: "row", gap: 8, alignItems: "center" }, updated: { flex: 1, color: "#829AB1", fontSize: 11, fontWeight: "600" }, alertTitle: { color: "#243B53", fontSize: 15, lineHeight: 20, fontWeight: "800", marginTop: 10 }, alertDetail: { color: "#627D98", fontSize: 13, lineHeight: 19, marginTop: 4 },
-  empty: { marginTop: 4, padding: 28, alignItems: "center", backgroundColor: "#FFFFFF", borderRadius: 20, borderWidth: 1, borderColor: "#E8EFF5" }, emptyTitle: { color: "#102A43", fontSize: 17, fontWeight: "800", marginTop: 12 }, emptyCopy: { color: "#627D98", textAlign: "center", lineHeight: 20, marginTop: 5 }, help: { marginTop: 22, padding: 15, backgroundColor: "#EDF6FF", borderRadius: 16 }, helpTitle: { color: "#376B9B", fontWeight: "800", fontSize: 14 }, helpCopy: { color: "#52708D", lineHeight: 19, fontSize: 13, marginTop: 5 }, helpAction: { color: "#1479E8", fontSize: 13, fontWeight: "800", marginTop: 11 }, pressed: { opacity: 0.74, transform: [{ scale: 0.985 }] },
-});
+export default function AlertsScreen() { return <ScreenContainer className="flex-1"><FlatList data={dataSources} keyExtractor={(source) => source.id} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} ListHeaderComponent={<View><Text style={styles.kicker}>DATA TRANSPARENCY</Text><Text style={styles.title}>Sources & coverage</Text><Text style={styles.subtitle}>Know exactly where the route, fare, and live-tracking information comes from.</Text><View style={styles.review}><MaterialIcons name="fact-check" size={20} color="#1479E8" /><View><Text style={styles.reviewTitle}>Source review complete</Text><Text style={styles.reviewCopy}>Last reviewed {DATA_REVIEWED_ON}. Operational updates are not copied into this app without authorised access.</Text></View></View><Text style={styles.sectionTitle}>Official services</Text></View>} renderItem={({ item }) => <Pressable onPress={() => Linking.openURL(item.url)} style={({ pressed }) => [styles.card, pressed && styles.pressed]}><View style={styles.icon}><MaterialIcons name={item.id === "chalo" ? "near-me" : item.id === "ecitybus" ? "directions-bus" : "map"} size={21} color="#1479E8" /></View><View style={styles.cardCopy}><Text style={styles.badge}>{item.badge}</Text><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardDetail}>{item.detail}</Text><Text style={styles.open}>Open official source <MaterialIcons name="open-in-new" size={13} color="#1479E8" /></Text></View></Pressable>} ListFooterComponent={<View style={styles.notice}><MaterialIcons name="info-outline" size={18} color="#AC5E08" /><Text style={styles.noticeText}>No current service disruption, fare change, ETA, or bus location is shown here because an approved public feed is not available for this app.</Text></View>} /></ScreenContainer>; }
+const styles = StyleSheet.create({ content: { padding: 20, paddingBottom: 36 }, kicker: { color: "#52708D", letterSpacing: 1.2, fontWeight: "800", fontSize: 11, marginTop: 8 }, title: { color: "#102A43", fontSize: 28, fontWeight: "800", letterSpacing: -0.6, marginTop: 7 }, subtitle: { color: "#627D98", fontSize: 15, lineHeight: 21, marginTop: 6, marginBottom: 18 }, review: { flexDirection: "row", gap: 10, backgroundColor: "#EFF7FF", borderRadius: 16, borderWidth: 1, borderColor: "#CDE5FF", padding: 13, alignItems: "flex-start" }, reviewTitle: { color: "#376B9B", fontWeight: "800", fontSize: 14 }, reviewCopy: { color: "#52708D", fontSize: 12, lineHeight: 18, marginTop: 3, flexShrink: 1 }, sectionTitle: { color: "#102A43", fontSize: 19, fontWeight: "800", marginTop: 26, marginBottom: 12 }, card: { flexDirection: "row", gap: 12, backgroundColor: "#FFFFFF", borderRadius: 18, borderWidth: 1, borderColor: "#E8EFF5", padding: 14, marginBottom: 11 }, icon: { width: 40, height: 40, borderRadius: 13, backgroundColor: "#EDF6FF", alignItems: "center", justifyContent: "center" }, cardCopy: { flex: 1 }, badge: { color: "#1479E8", fontSize: 10, fontWeight: "800", letterSpacing: 0.7 }, cardTitle: { color: "#243B53", fontSize: 15, fontWeight: "800", marginTop: 4 }, cardDetail: { color: "#627D98", fontSize: 12, lineHeight: 18, marginTop: 4 }, open: { color: "#1479E8", fontSize: 12, fontWeight: "800", marginTop: 10 }, notice: { marginTop: 12, flexDirection: "row", gap: 8, borderRadius: 14, backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#F8D7A9", padding: 12 }, noticeText: { flex: 1, color: "#7D540E", fontSize: 12, lineHeight: 18, fontWeight: "600" }, pressed: { opacity: 0.74, transform: [{ scale: 0.985 }] } });

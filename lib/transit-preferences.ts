@@ -1,0 +1,27 @@
+export type TransitPreferences = {
+  savedRoutes: string[];
+  alertedRoutes: string[];
+  viewedRoutes: string[];
+  alertsRead: boolean;
+  inAppAlertsEnabled: boolean;
+};
+
+export const defaultTransitPreferences: TransitPreferences = {
+  savedRoutes: [],
+  alertedRoutes: [],
+  viewedRoutes: [],
+  alertsRead: false,
+  inAppAlertsEnabled: true,
+};
+
+export function toggleId(items: string[], value: string) {
+  return items.includes(value) ? items.filter((item) => item !== value) : [value, ...items];
+}
+
+export function mergeTransitPreferences(saved: Partial<TransitPreferences> | null | undefined): TransitPreferences {
+  return { ...defaultTransitPreferences, ...saved };
+}
+
+export function rememberRoute(items: string[], routeId: string) {
+  return [routeId, ...items.filter((item) => item !== routeId)].slice(0, 6);
+}

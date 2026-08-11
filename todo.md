@@ -71,3 +71,7 @@
 - [x] Add a pulsing visual emphasis for the nearest upcoming demonstration stop.
 - [x] Add a tappable moving bus marker tooltip with simulated speed and remaining distance.
 - [x] Validate mini-map, pulse, and marker-tooltip interactions before saving the enhanced checkpoint.
+- [x] Make mini-map stop nodes tappable and show a focused stop information card.
+- [x] Add an expand control for a larger landscape-style route overview.
+- [x] Add pause and resume controls for the demo bus-progress simulation.
+- [x] Validate focused-stop, expanded-route, and simulation-control interactions before saving the enhanced checkpoint.

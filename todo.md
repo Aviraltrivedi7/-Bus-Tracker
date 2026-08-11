@@ -61,3 +61,5 @@
 - [x] Add a clearly labelled demo route-speed slider that dynamically adjusts illustrative intermediate-stop ETA values.
 - [x] Add Alerts search and active, paused, and watchlist filter controls for saved-stop management.
 - [x] Validate nickname persistence, demo speed calculations, and alert search/filter flows before saving the enhanced checkpoint.
+- [x] Add a clearly labelled intermediate-stop demo progress bar that responds to the route-speed slider.
+- [x] Validate dynamic progress calculations and the route-detail interaction before saving the enhanced checkpoint.

@@ -114,6 +114,13 @@ const config: ExpoConfig = {
     ],
     "expo-system-ui",
     [
+      "expo-notifications",
+      {
+        defaultChannel: "bus-alerts",
+        enableBackgroundRemoteNotifications: false,
+      },
+    ],
+    [
       "expo-build-properties",
       {
         android: {

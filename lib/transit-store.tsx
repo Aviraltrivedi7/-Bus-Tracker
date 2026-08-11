@@ -8,6 +8,8 @@ type TransitStore = TransitPreferences & {
   toggleSavedRoute: (routeId: string) => void;
   toggleRouteAlert: (routeId: string) => void;
   toggleFavoriteStop: (stopId: string) => void;
+  setNativeAlertsEnabled: (enabled: boolean) => void;
+  recordProximityAlert: (key: string) => void;
   recordRouteView: (routeId: string) => void;
   markAlertsRead: () => void;
   setInAppAlertsEnabled: (enabled: boolean) => void;
@@ -53,6 +55,8 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     toggleSavedRoute: (routeId) => updatePreferences((current) => ({ ...current, savedRoutes: toggleId(current.savedRoutes, routeId) })),
     toggleRouteAlert: (routeId) => updatePreferences((current) => ({ ...current, alertedRoutes: toggleId(current.alertedRoutes, routeId) })),
     toggleFavoriteStop: (stopId) => updatePreferences((current) => ({ ...current, favoriteStops: toggleId(current.favoriteStops, stopId) })),
+    setNativeAlertsEnabled: (enabled) => updatePreferences((current) => ({ ...current, nativeAlertsEnabled: enabled })),
+    recordProximityAlert: (key) => updatePreferences((current) => ({ ...current, proximityAlertLog: { ...current.proximityAlertLog, [key]: Date.now() } })),
     recordRouteView: (routeId) => updatePreferences((current) => ({ ...current, viewedRoutes: rememberRoute(current.viewedRoutes, routeId) })),
     markAlertsRead: () => updatePreferences((current) => ({ ...current, alertsRead: true })),
     setInAppAlertsEnabled: (enabled) => updatePreferences((current) => ({ ...current, inAppAlertsEnabled: enabled })),

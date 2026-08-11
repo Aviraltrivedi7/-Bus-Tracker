@@ -2,6 +2,8 @@ export type TransitPreferences = {
   savedRoutes: string[];
   alertedRoutes: string[];
   favoriteStops: string[];
+  nativeAlertsEnabled: boolean;
+  proximityAlertLog: Record<string, number>;
   viewedRoutes: string[];
   alertsRead: boolean;
   inAppAlertsEnabled: boolean;
@@ -11,6 +13,8 @@ export const defaultTransitPreferences: TransitPreferences = {
   savedRoutes: [],
   alertedRoutes: [],
   favoriteStops: [],
+  nativeAlertsEnabled: false,
+  proximityAlertLog: {},
   viewedRoutes: [],
   alertsRead: false,
   inAppAlertsEnabled: true,

@@ -35,3 +35,8 @@
 - [x] Build a stop-search experience that lists routes and currently active buses associated with an imported stop.
 - [x] Persist favourite stops locally and expose a practical alert/watchlist flow without claiming background notifications that are not configured.
 - [x] Validate the interactive tracker, stop discovery, and favourite-stop flows before saving the enhanced checkpoint.
+- [x] Request and manage native notification permission for favourite-stop alerts.
+- [x] Add configurable arrival-radius logic using available public live-bus GPS coordinates and stop coordinates only where source-backed coordinates exist.
+- [x] Send rate-limited local notifications when an eligible live bus enters a favourite-stop arrival radius while the tracker is active.
+- [x] Add a system share-sheet action to selected live-bus details without exposing portal device identifiers.
+- [x] Validate notification, proximity-alert, and sharing behaviour with deterministic tests and mobile-compatible interaction states.

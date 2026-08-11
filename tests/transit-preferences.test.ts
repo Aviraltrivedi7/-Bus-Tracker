@@ -17,4 +17,8 @@ describe("favourite stop preferences", () => {
     expect(mergeTransitPreferences({ alertRadiusMeters: 500 }).alertRadiusMeters).toBe(500);
     expect(mergeTransitPreferences({ alertRadiusMeters: 1000 }).alertRadiusMeters).toBe(1000);
   });
+
+  it("keeps per-stop radius overrides alongside the global default", () => {
+    expect(mergeTransitPreferences({ favoriteStopRadii: { "sanjeev-nagar": 500 } }).favoriteStopRadii).toEqual({ "sanjeev-nagar": 500 });
+  });
 });

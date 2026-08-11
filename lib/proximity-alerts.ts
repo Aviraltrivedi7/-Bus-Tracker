@@ -22,14 +22,14 @@ export function getFavouriteEndpointTargets(favoriteStopIds: string[]): Endpoint
   });
 }
 
-export function findProximityCandidates(favoriteStopIds: string[], snapshots: LiveSnapshot[], radiusMeters = DEFAULT_ALERT_RADIUS_METERS) {
+export function findProximityCandidates(favoriteStopIds: string[], snapshots: LiveSnapshot[], radiusMeters = DEFAULT_ALERT_RADIUS_METERS, radiusByStop: Record<string, number> = {}) {
   return getFavouriteEndpointTargets(favoriteStopIds).flatMap((target) => {
     const snapshot = snapshots.find((item) => item.routeCode === target.routeCode);
     const endpoint = target.endpoint === "origin" ? snapshot?.path.at(0) : snapshot?.path.at(-1);
     if (!snapshot || !endpoint) return [];
     return snapshot.vehicles.flatMap((bus) => {
       const distanceMeters = haversineMeters(endpoint.latitude, endpoint.longitude, bus.latitude, bus.longitude);
-      return distanceMeters <= radiusMeters ? [{ key: `${target.stopId}:${target.routeCode}:${bus.busNumber}`, stopId: target.stopId, stopName: target.stopName, routeId: target.route.id, routeNumber: target.route.number, routeCode: target.routeCode, busNumber: bus.busNumber, distanceMeters: Math.round(distanceMeters) }] : [];
+      return distanceMeters <= (radiusByStop[target.stopId] ?? radiusMeters) ? [{ key: `${target.stopId}:${target.routeCode}:${bus.busNumber}`, stopId: target.stopId, stopName: target.stopName, routeId: target.route.id, routeNumber: target.route.number, routeCode: target.routeCode, busNumber: bus.busNumber, distanceMeters: Math.round(distanceMeters) }] : [];
     });
   });
 }

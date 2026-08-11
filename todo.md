@@ -53,3 +53,7 @@
 - [x] Add visible remote-alert registration and readiness status inside the app without activating production scheduling.
 - [x] Add an explicit local test-ready state explaining the physical-build requirement for real background delivery.
 - [x] Validate the local-only remote alert implementation without publishing or creating a production schedule.
+- [x] Add a separately persisted 500 m or 1 km alert radius for each favourite stop.
+- [x] Add clearly labelled demonstration-only intermediate-stop ETA and route-detail data where the public source does not publish ETA.
+- [x] Redesign the Alerts screen to distinguish active, inactive, eligible, and watchlist-only alert states with clear color and text cues.
+- [x] Validate custom stop radii, demo ETA labels, and alert-state UI before saving the enhanced checkpoint.

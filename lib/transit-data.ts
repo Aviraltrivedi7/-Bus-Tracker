@@ -1,5 +1,5 @@
 export type TransitSource = { label: string; url: string; reviewedOn: string };
-export type PublishedStop = { id: string; name: string; time?: string };
+export type PublishedStop = { id: string; name: string; time?: string; demoEtaMinutes?: number; demoOnly?: boolean };
 export type FareStatus = { label: string; detail: string };
 export type TransitRoute = {
   id: string;
@@ -107,6 +107,12 @@ export function getNextPublishedDeparture(route: TransitRoute, now = new Date())
   const todayMinutes = now.getHours() * 60 + now.getMinutes();
   const future = route.departures.map((time) => ({ time, minutes: parseClockTime(time) })).find((entry) => entry.minutes >= todayMinutes);
   return future?.time ?? route.departures[0] ?? null;
+}
+
+export function getDisplayStops(route: TransitRoute): PublishedStop[] {
+  if (route.category !== "live-ebus" || route.stops.length !== 2) return route.stops;
+  const [origin, destination] = route.stops;
+  return [origin, { id: `${route.id}-demo-stop-a`, name: "Demo intermediate point A", demoEtaMinutes: 12, demoOnly: true }, { id: `${route.id}-demo-stop-b`, name: "Demo intermediate point B", demoEtaMinutes: 24, demoOnly: true }, { ...destination, demoEtaMinutes: 36, demoOnly: true }];
 }
 
 function parseClockTime(value: string) { const match = value.match(/(\d+):(\d+)\s*(AM|PM)/i); if (!match) return -1; let hour = Number(match[1]); const minute = Number(match[2]); const suffix = match[3].toUpperCase(); if (suffix === "PM" && hour !== 12) hour += 12; if (suffix === "AM" && hour === 12) hour = 0; return hour * 60 + minute; }

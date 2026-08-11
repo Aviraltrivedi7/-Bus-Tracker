@@ -63,3 +63,7 @@
 - [x] Validate nickname persistence, demo speed calculations, and alert search/filter flows before saving the enhanced checkpoint.
 - [x] Add a clearly labelled intermediate-stop demo progress bar that responds to the route-speed slider.
 - [x] Validate dynamic progress calculations and the route-detail interaction before saving the enhanced checkpoint.
+- [x] Display the nearest upcoming route point and context-appropriate ETA next to the progress marker.
+- [x] Add a Demo / Live mode switch that clearly distinguishes simulated progress from available live vehicle tracking.
+- [x] Animate the route-progress bus marker smoothly when its demonstration position changes.
+- [x] Validate the mode switch, upcoming-stop context, and animated progress interaction before saving the enhanced checkpoint.

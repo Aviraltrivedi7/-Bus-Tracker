@@ -21,3 +21,13 @@
 - [x] Add a safe official live-tracking handoff to Chalo/eCityBus rather than displaying simulated vehicle positions.
 - [x] Redesign the route and live-status interface around source freshness, stop visibility, fare context, and one-handed use.
 - [x] Fix Expo Go rendering the app in dark mode instead of the intended light transit interface.
+- [ ] Obtain authorised access to a Kanpur live-transit feed that provides vehicle positions, route stops, ETAs, fares, and service updates.
+- [ ] Validate the feed’s coverage, authentication model, response structure, freshness, and permitted use before exposing it in the app.
+- [ ] Replace the official-service handoff with an in-app live map, per-stop ETAs, route stop lists, current fare, and predicted journey duration.
+- [ ] Build reliable loading, stale-data, offline, and source-error states for live tracking.
+- [ ] Test the live tracker end to end against the authorised feed and prepare the upgraded checkpoint.
+- [x] Extract route, stop, timetable, and fare records from the two supplied Kanpur transport PDFs and public e-bus portal.
+- [x] Reconcile duplicate or conflicting published records and label each route with its document source and publication date.
+- [x] Replace endpoint-only corridors with source-backed stop sequences, published schedules, fares, and timetable-based next-arrival estimates.
+- [x] Clearly distinguish timetable-based arrivals from live GPS tracking throughout the app.
+- [x] Validate the imported published data and upgraded interface before saving the timetable-tracker checkpoint.

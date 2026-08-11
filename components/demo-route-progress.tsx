@@ -1,46 +1,28 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { useEffect, useRef } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
-export function DemoRouteProgress({ progress, upcomingStop, upcomingEta }: { progress: number; upcomingStop: string; upcomingEta: string }) {
+type DemoStop = { id: string; name: string; demoOnly?: boolean };
+
+export function DemoRouteProgress({ progress, upcomingStop, upcomingEta, stops, upcomingIndex, speed }: { progress: number; upcomingStop: string; upcomingEta: string; stops: DemoStop[]; upcomingIndex: number; speed: number }) {
   const animatedProgress = useRef(new Animated.Value(progress)).current;
+  const pulse = useRef(new Animated.Value(1)).current;
+  const [tooltipOpen, setTooltipOpen] = useState(false);
   useEffect(() => { Animated.timing(animatedProgress, { toValue: progress, duration: 360, useNativeDriver: false }).start(); }, [animatedProgress, progress]);
+  useEffect(() => { const animation = Animated.loop(Animated.sequence([Animated.timing(pulse, { toValue: 1.28, duration: 650, useNativeDriver: true }), Animated.timing(pulse, { toValue: 1, duration: 650, useNativeDriver: true })])); animation.start(); return () => animation.stop(); }, [pulse]);
   const animatedPercent = animatedProgress.interpolate({ inputRange: [0, 100], outputRange: ["0%", "100%"] });
-  return (
-    <View style={styles.card}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Demo route progress</Text>
-        <Text style={styles.percent}>{progress}%</Text>
-      </View>
-      <View style={styles.track}>
-        <Animated.View style={[styles.fill, { width: animatedPercent }]} />
-        <Animated.View style={[styles.bus, { left: animatedPercent }]}>
-          <MaterialIcons name="directions-bus" size={14} color="#FFFFFF" />
-        </Animated.View>
-      </View>
-      <View style={styles.upcoming}><MaterialIcons name="flag" size={15} color="#1479E8" /><View style={styles.upcomingCopy}><Text style={styles.upcomingLabel}>UPCOMING DEMO POINT</Text><Text style={styles.upcomingName}>{upcomingStop}</Text></View><Text style={styles.upcomingEta}>{upcomingEta}</Text></View>
-      <View style={styles.labels}>
-        <Text style={styles.label}>Origin</Text>
-        <Text style={styles.label}>Illustrative position</Text>
-        <Text style={styles.label}>Destination</Text>
-      </View>
-    </View>
-  );
+  const simulatedSpeed = Math.round(24 * speed);
+  const remainingDistance = Math.max(0.5, (100 - progress) * 0.36).toFixed(1);
+  return <View style={styles.card}>
+    <View style={styles.header}><Text style={styles.title}>Demo route progress</Text><Text style={styles.percent}>{progress}%</Text></View>
+    <View style={styles.miniMap}><View style={styles.mapRail} />{stops.map((stop, index) => { const active = index === upcomingIndex; return <View key={stop.id} style={styles.stopPoint}><Animated.View style={[styles.stopDotWrap, active && { transform: [{ scale: pulse }] }]}><View style={[styles.stopDot, index === 0 ? styles.origin : index === stops.length - 1 ? styles.destination : stop.demoOnly ? styles.demo : undefined, active && styles.upcomingDot]} /></Animated.View><Text numberOfLines={1} style={[styles.stopLabel, active && styles.upcomingLabel]}>{index === 0 ? "Start" : index === stops.length - 1 ? "End" : `Stop ${index}`}</Text></View>; })}</View>
+    <View style={styles.track}><Animated.View style={[styles.fill, { width: animatedPercent }]} /><Pressable onPress={() => setTooltipOpen((open) => !open)} style={[styles.busTap, { left: `${progress}%` }]}><Animated.View style={[styles.bus, { transform: [{ translateX: -12 }] }]}><MaterialIcons name="directions-bus" size={14} color="#FFFFFF" /></Animated.View></Pressable></View>
+    {tooltipOpen ? <View style={styles.tooltip}><View style={styles.tooltipArrow} /><View style={styles.tooltipRow}><MaterialIcons name="speed" size={15} color="#1479E8" /><Text style={styles.tooltipText}>Simulated speed: <Text style={styles.tooltipStrong}>{simulatedSpeed} km/h</Text></Text></View><View style={styles.tooltipRow}><MaterialIcons name="straighten" size={15} color="#1479E8" /><Text style={styles.tooltipText}>Distance remaining: <Text style={styles.tooltipStrong}>{remainingDistance} km</Text></Text></View></View> : null}
+    <View style={styles.upcoming}><Animated.View style={{ transform: [{ scale: pulse }] }}><MaterialIcons name="flag" size={15} color="#1479E8" /></Animated.View><View style={styles.upcomingCopy}><Text style={styles.upcomingKicker}>NEAREST UPCOMING DEMO POINT</Text><Text style={styles.upcomingName}>{upcomingStop}</Text></View><Text style={styles.upcomingEta}>{upcomingEta}</Text></View>
+    <View style={styles.labels}><Text style={styles.label}>Origin</Text><Text style={styles.label}>Tap bus for details</Text><Text style={styles.label}>Destination</Text></View>
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: 12, padding: 11, borderRadius: 12, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#D8E9FA" },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  title: { color: "#376B9B", fontSize: 12, fontWeight: "800" },
-  percent: { color: "#1479E8", fontSize: 12, fontWeight: "900" },
-  track: { height: 9, borderRadius: 9, backgroundColor: "#D8E9FA", marginTop: 12, position: "relative", justifyContent: "center" },
-  fill: { height: 9, borderRadius: 9, backgroundColor: "#1479E8" },
-  bus: { position: "absolute", marginLeft: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: "#1479E8", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#FFFFFF" },
-  labels: { flexDirection: "row", justifyContent: "space-between", marginTop: 8 },
-  label: { color: "#829AB1", fontSize: 9, fontWeight: "700", maxWidth: "36%" },
-  upcoming: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 13, padding: 9, backgroundColor: "#F3F8FD", borderRadius: 9 },
-  upcomingCopy: { flex: 1 },
-  upcomingLabel: { color: "#52708D", fontSize: 9, fontWeight: "900", letterSpacing: 0.6 },
-  upcomingName: { color: "#243B53", fontSize: 12, fontWeight: "800", marginTop: 2 },
-  upcomingEta: { color: "#A66700", fontSize: 11, fontWeight: "900" },
+  card: { marginTop: 12, padding: 11, borderRadius: 12, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#D8E9FA" }, header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, title: { color: "#376B9B", fontSize: 12, fontWeight: "800" }, percent: { color: "#1479E8", fontSize: 12, fontWeight: "900" }, miniMap: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", paddingHorizontal: 4, paddingTop: 16, paddingBottom: 5, position: "relative" }, mapRail: { height: 2, backgroundColor: "#CDE5FF", left: 14, right: 14, top: 21, position: "absolute" }, stopPoint: { flex: 1, alignItems: "center", zIndex: 1 }, stopDotWrap: { width: 18, height: 18, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", borderRadius: 9 }, stopDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#AFCFEF" }, origin: { backgroundColor: "#1479E8" }, destination: { backgroundColor: "#0E9F93" }, demo: { backgroundColor: "#F59E0B" }, upcomingDot: { width: 13, height: 13, borderWidth: 2, borderColor: "#FFFFFF", backgroundColor: "#1479E8", shadowColor: "#1479E8", shadowOpacity: 0.5, shadowRadius: 5, elevation: 3 }, stopLabel: { color: "#829AB1", fontSize: 8, fontWeight: "700", marginTop: 4 }, upcomingLabel: { color: "#1479E8", fontWeight: "900" }, track: { height: 9, borderRadius: 9, backgroundColor: "#D8E9FA", marginTop: 12, position: "relative", justifyContent: "center" }, fill: { height: 9, borderRadius: 9, backgroundColor: "#1479E8" }, busTap: { position: "absolute", top: -8, width: 24, height: 24, zIndex: 2 }, bus: { width: 24, height: 24, borderRadius: 12, backgroundColor: "#1479E8", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#FFFFFF" }, tooltip: { marginTop: 11, padding: 10, borderRadius: 10, backgroundColor: "#102A43", gap: 6, position: "relative" }, tooltipArrow: { position: "absolute", top: -6, left: "50%", marginLeft: -6, width: 12, height: 12, backgroundColor: "#102A43", transform: [{ rotate: "45deg" }] }, tooltipRow: { flexDirection: "row", gap: 6, alignItems: "center" }, tooltipText: { color: "#D9EAF9", fontSize: 11 }, tooltipStrong: { color: "#FFFFFF", fontWeight: "900" }, upcoming: { flexDirection: "row", alignItems: "center", gap: 7, marginTop: 13, padding: 9, backgroundColor: "#F3F8FD", borderRadius: 9 }, upcomingCopy: { flex: 1 }, upcomingKicker: { color: "#52708D", fontSize: 9, fontWeight: "900", letterSpacing: 0.6 }, upcomingName: { color: "#243B53", fontSize: 12, fontWeight: "800", marginTop: 2 }, upcomingEta: { color: "#A66700", fontSize: 11, fontWeight: "900" }, labels: { flexDirection: "row", justifyContent: "space-between", marginTop: 8 }, label: { color: "#829AB1", fontSize: 9, fontWeight: "700", maxWidth: "36%" },
 });

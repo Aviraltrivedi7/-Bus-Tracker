@@ -67,3 +67,7 @@
 - [x] Add a Demo / Live mode switch that clearly distinguishes simulated progress from available live vehicle tracking.
 - [x] Animate the route-progress bus marker smoothly when its demonstration position changes.
 - [x] Validate the mode switch, upcoming-stop context, and animated progress interaction before saving the enhanced checkpoint.
+- [x] Add a compact stop-by-stop demo mini-map alongside the route timeline.
+- [x] Add a pulsing visual emphasis for the nearest upcoming demonstration stop.
+- [x] Add a tappable moving bus marker tooltip with simulated speed and remaining distance.
+- [x] Validate mini-map, pulse, and marker-tooltip interactions before saving the enhanced checkpoint.

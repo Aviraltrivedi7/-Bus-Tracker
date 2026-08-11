@@ -21,4 +21,7 @@ describe("favourite stop preferences", () => {
   it("keeps per-stop radius overrides alongside the global default", () => {
     expect(mergeTransitPreferences({ favoriteStopRadii: { "sanjeev-nagar": 500 } }).favoriteStopRadii).toEqual({ "sanjeev-nagar": 500 });
   });
+  it("persists and reads favourite-stop nicknames", () => {
+    expect(mergeTransitPreferences({ favoriteStopNicknames: { "sanjeev-nagar": "Home stop" } }).favoriteStopNicknames["sanjeev-nagar"]).toBe("Home stop");
+  });
 });

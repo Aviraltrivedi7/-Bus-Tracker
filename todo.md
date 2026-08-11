@@ -57,3 +57,7 @@
 - [x] Add clearly labelled demonstration-only intermediate-stop ETA and route-detail data where the public source does not publish ETA.
 - [x] Redesign the Alerts screen to distinguish active, inactive, eligible, and watchlist-only alert states with clear color and text cues.
 - [x] Validate custom stop radii, demo ETA labels, and alert-state UI before saving the enhanced checkpoint.
+- [x] Add persistent custom labels or nicknames for each favourite stop.
+- [x] Add a clearly labelled demo route-speed slider that dynamically adjusts illustrative intermediate-stop ETA values.
+- [x] Add Alerts search and active, paused, and watchlist filter controls for saved-stop management.
+- [x] Validate nickname persistence, demo speed calculations, and alert search/filter flows before saving the enhanced checkpoint.

@@ -114,6 +114,7 @@ export function getDisplayStops(route: TransitRoute): PublishedStop[] {
   const [origin, destination] = route.stops;
   return [origin, { id: `${route.id}-demo-stop-a`, name: "Demo intermediate point A", demoEtaMinutes: 12, demoOnly: true }, { id: `${route.id}-demo-stop-b`, name: "Demo intermediate point B", demoEtaMinutes: 24, demoOnly: true }, { ...destination, demoEtaMinutes: 36, demoOnly: true }];
 }
+export function getDemoEtaMinutes(baseMinutes: number, speedMultiplier: number) { return Math.max(1, Math.round(baseMinutes / Math.min(1.5, Math.max(0.5, speedMultiplier)))); }
 
 function parseClockTime(value: string) { const match = value.match(/(\d+):(\d+)\s*(AM|PM)/i); if (!match) return -1; let hour = Number(match[1]); const minute = Number(match[2]); const suffix = match[3].toUpperCase(); if (suffix === "PM" && hour !== 12) hour += 12; if (suffix === "AM" && hour === 12) hour = 0; return hour * 60 + minute; }
 function slugify(value: string) { return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }

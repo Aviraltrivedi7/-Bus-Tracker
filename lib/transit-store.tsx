@@ -12,6 +12,7 @@ type TransitStore = TransitPreferences & {
   recordProximityAlert: (key: string) => void;
   setAlertRadiusMeters: (radius: 500 | 1000) => void;
   setFavoriteStopRadius: (stopId: string, radius: 500 | 1000) => void;
+  setFavoriteStopNickname: (stopId: string, nickname: string) => void;
   remoteRegistrationStatus: "idle" | "registering" | "registered" | "unavailable" | "error";
   remoteRegistrationRevision: number;
   setRemoteRegistrationStatus: (status: "idle" | "registering" | "registered" | "unavailable" | "error") => void;
@@ -64,11 +65,12 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     remoteRegistrationRevision,
     toggleSavedRoute: (routeId) => updatePreferences((current) => ({ ...current, savedRoutes: toggleId(current.savedRoutes, routeId) })),
     toggleRouteAlert: (routeId) => updatePreferences((current) => ({ ...current, alertedRoutes: toggleId(current.alertedRoutes, routeId) })),
-    toggleFavoriteStop: (stopId) => updatePreferences((current) => { const isRemoving = current.favoriteStops.includes(stopId); const favoriteStopRadii = { ...current.favoriteStopRadii }; if (isRemoving) delete favoriteStopRadii[stopId]; return { ...current, favoriteStops: toggleId(current.favoriteStops, stopId), favoriteStopRadii }; }),
+    toggleFavoriteStop: (stopId) => updatePreferences((current) => { const isRemoving = current.favoriteStops.includes(stopId); const favoriteStopRadii = { ...current.favoriteStopRadii }; const favoriteStopNicknames = { ...current.favoriteStopNicknames }; if (isRemoving) { delete favoriteStopRadii[stopId]; delete favoriteStopNicknames[stopId]; } return { ...current, favoriteStops: toggleId(current.favoriteStops, stopId), favoriteStopRadii, favoriteStopNicknames }; }),
     setNativeAlertsEnabled: (enabled) => updatePreferences((current) => ({ ...current, nativeAlertsEnabled: enabled })),
     recordProximityAlert: (key) => updatePreferences((current) => ({ ...current, proximityAlertLog: { ...current.proximityAlertLog, [key]: Date.now() } })),
     setAlertRadiusMeters: (radius) => updatePreferences((current) => ({ ...current, alertRadiusMeters: radius })),
     setFavoriteStopRadius: (stopId, radius) => updatePreferences((current) => ({ ...current, favoriteStopRadii: { ...current.favoriteStopRadii, [stopId]: radius } })),
+    setFavoriteStopNickname: (stopId, nickname) => updatePreferences((current) => { const favoriteStopNicknames = { ...current.favoriteStopNicknames }; const normalized = nickname.trim().slice(0, 36); if (normalized) favoriteStopNicknames[stopId] = normalized; else delete favoriteStopNicknames[stopId]; return { ...current, favoriteStopNicknames }; }),
     setRemoteRegistrationStatus,
     refreshRemoteRegistration: () => setRemoteRegistrationRevision((revision) => revision + 1),
     recordRouteView: (routeId) => updatePreferences((current) => ({ ...current, viewedRoutes: rememberRoute(current.viewedRoutes, routeId) })),

@@ -11,6 +11,10 @@ type TransitStore = TransitPreferences & {
   setNativeAlertsEnabled: (enabled: boolean) => void;
   recordProximityAlert: (key: string) => void;
   setAlertRadiusMeters: (radius: 500 | 1000) => void;
+  remoteRegistrationStatus: "idle" | "registering" | "registered" | "unavailable" | "error";
+  remoteRegistrationRevision: number;
+  setRemoteRegistrationStatus: (status: "idle" | "registering" | "registered" | "unavailable" | "error") => void;
+  refreshRemoteRegistration: () => void;
   recordRouteView: (routeId: string) => void;
   markAlertsRead: () => void;
   setInAppAlertsEnabled: (enabled: boolean) => void;
@@ -25,6 +29,8 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
   const [preferences, setPreferences] = useState<TransitPreferences>(defaultTransitPreferences);
   const [isReady, setIsReady] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState(() => new Date().toISOString());
+  const [remoteRegistrationStatus, setRemoteRegistrationStatus] = useState<"idle" | "registering" | "registered" | "unavailable" | "error">("idle");
+  const [remoteRegistrationRevision, setRemoteRegistrationRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -53,17 +59,21 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     ...preferences,
     isReady,
     lastRefreshed,
+    remoteRegistrationStatus,
+    remoteRegistrationRevision,
     toggleSavedRoute: (routeId) => updatePreferences((current) => ({ ...current, savedRoutes: toggleId(current.savedRoutes, routeId) })),
     toggleRouteAlert: (routeId) => updatePreferences((current) => ({ ...current, alertedRoutes: toggleId(current.alertedRoutes, routeId) })),
     toggleFavoriteStop: (stopId) => updatePreferences((current) => ({ ...current, favoriteStops: toggleId(current.favoriteStops, stopId) })),
     setNativeAlertsEnabled: (enabled) => updatePreferences((current) => ({ ...current, nativeAlertsEnabled: enabled })),
     recordProximityAlert: (key) => updatePreferences((current) => ({ ...current, proximityAlertLog: { ...current.proximityAlertLog, [key]: Date.now() } })),
     setAlertRadiusMeters: (radius) => updatePreferences((current) => ({ ...current, alertRadiusMeters: radius })),
+    setRemoteRegistrationStatus,
+    refreshRemoteRegistration: () => setRemoteRegistrationRevision((revision) => revision + 1),
     recordRouteView: (routeId) => updatePreferences((current) => ({ ...current, viewedRoutes: rememberRoute(current.viewedRoutes, routeId) })),
     markAlertsRead: () => updatePreferences((current) => ({ ...current, alertsRead: true })),
     setInAppAlertsEnabled: (enabled) => updatePreferences((current) => ({ ...current, inAppAlertsEnabled: enabled })),
     refreshSnapshot: () => setLastRefreshed(new Date().toISOString()),
-  }), [isReady, lastRefreshed, preferences, updatePreferences]);
+  }), [isReady, lastRefreshed, preferences, remoteRegistrationRevision, remoteRegistrationStatus, updatePreferences]);
 
   return <TransitStoreContext.Provider value={value}>{children}</TransitStoreContext.Provider>;
 }

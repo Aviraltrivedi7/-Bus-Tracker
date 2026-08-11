@@ -50,3 +50,6 @@
 - [x] Add a continuously running endpoint monitor that polls the public portal safely and sends cooldown-protected alerts.
 - [ ] Validate remote alert delivery on a physical mobile build before publishing the upgrade.
 - [x] Apply the supplied Firebase service-account JSON securely to server-side remote alert delivery.
+- [x] Add visible remote-alert registration and readiness status inside the app without activating production scheduling.
+- [x] Add an explicit local test-ready state explaining the physical-build requirement for real background delivery.
+- [x] Validate the local-only remote alert implementation without publishing or creating a production schedule.

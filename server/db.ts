@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, remoteAlertSubscriptions, users } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,10 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+export async function upsertRemoteAlertSubscription(input: { deviceToken: string; favoriteStopIds: string[]; alertRadiusMeters: 500 | 1000 }) {
+  const db = await getDb();
+  if (!db) throw new Error("Remote alert storage is unavailable.");
+  await db.insert(remoteAlertSubscriptions).values({ deviceToken: input.deviceToken, favoriteStopIds: JSON.stringify(input.favoriteStopIds), alertRadiusMeters: input.alertRadiusMeters, enabled: true, recentAlertLog: "{}" }).onDuplicateKeyUpdate({ set: { favoriteStopIds: JSON.stringify(input.favoriteStopIds), alertRadiusMeters: input.alertRadiusMeters, enabled: true, updatedAt: new Date() } });
+}
+export async function listRemoteAlertSubscriptions() { const db = await getDb(); return db ? db.select().from(remoteAlertSubscriptions).where(eq(remoteAlertSubscriptions.enabled, true)) : []; }
+export async function updateRemoteAlertLog(id: number, recentAlertLog: Record<string, number>) { const db = await getDb(); if (db) await db.update(remoteAlertSubscriptions).set({ recentAlertLog: JSON.stringify(recentAlertLog), updatedAt: new Date() }).where(eq(remoteAlertSubscriptions.id, id)); }

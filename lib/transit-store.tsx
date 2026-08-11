@@ -10,6 +10,7 @@ type TransitStore = TransitPreferences & {
   toggleFavoriteStop: (stopId: string) => void;
   setNativeAlertsEnabled: (enabled: boolean) => void;
   recordProximityAlert: (key: string) => void;
+  setAlertRadiusMeters: (radius: 500 | 1000) => void;
   recordRouteView: (routeId: string) => void;
   markAlertsRead: () => void;
   setInAppAlertsEnabled: (enabled: boolean) => void;
@@ -57,6 +58,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     toggleFavoriteStop: (stopId) => updatePreferences((current) => ({ ...current, favoriteStops: toggleId(current.favoriteStops, stopId) })),
     setNativeAlertsEnabled: (enabled) => updatePreferences((current) => ({ ...current, nativeAlertsEnabled: enabled })),
     recordProximityAlert: (key) => updatePreferences((current) => ({ ...current, proximityAlertLog: { ...current.proximityAlertLog, [key]: Date.now() } })),
+    setAlertRadiusMeters: (radius) => updatePreferences((current) => ({ ...current, alertRadiusMeters: radius })),
     recordRouteView: (routeId) => updatePreferences((current) => ({ ...current, viewedRoutes: rememberRoute(current.viewedRoutes, routeId) })),
     markAlertsRead: () => updatePreferences((current) => ({ ...current, alertsRead: true })),
     setInAppAlertsEnabled: (enabled) => updatePreferences((current) => ({ ...current, inAppAlertsEnabled: enabled })),

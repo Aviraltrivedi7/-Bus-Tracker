@@ -7,6 +7,8 @@ import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
+import { sdk } from "./sdk";
+import { monitorRemoteAlerts } from "../remote-alerts";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -60,6 +62,16 @@ async function startServer() {
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, timestamp: Date.now() });
+  });
+
+  app.post("/api/scheduled/remote-bus-alerts", async (req, res) => {
+    try {
+      const user = await sdk.authenticateRequest(req);
+      if (!user.isCron) return res.status(403).json({ error: "cron-only" });
+      return res.json({ ok: true, ...(await monitorRemoteAlerts()) });
+    } catch (error) {
+      return res.status(500).json({ error: error instanceof Error ? error.message : "Remote monitor failed", timestamp: new Date().toISOString() });
+    }
   });
 
   app.use(

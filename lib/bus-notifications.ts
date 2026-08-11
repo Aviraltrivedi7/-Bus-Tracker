@@ -21,3 +21,8 @@ export async function notifyBusNearFavouriteStop(input: { stopName: string; rout
     return true;
   } catch { return false; }
 }
+
+export async function getAndroidDevicePushToken() {
+  if (Platform.OS !== "android") return null;
+  try { const token = await Notifications.getDevicePushTokenAsync(); return typeof token.data === "string" ? token.data : null; } catch { return null; }
+}

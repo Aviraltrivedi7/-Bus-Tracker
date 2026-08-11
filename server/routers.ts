@@ -4,6 +4,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 import { getLiveTransitSnapshot, getLiveTransitSnapshots, PORTAL_ROUTE_CODES } from "./transit";
+import * as db from "./db";
 
 export const appRouter = router({
   // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
@@ -25,6 +26,9 @@ export const appRouter = router({
     liveBatch: publicProcedure
       .input(z.object({ routeCodes: z.array(z.enum(PORTAL_ROUTE_CODES)).min(1).max(PORTAL_ROUTE_CODES.length) }))
       .query(({ input }) => getLiveTransitSnapshots(input.routeCodes)),
+  }),
+  remoteAlerts: router({
+    register: publicProcedure.input(z.object({ deviceToken: z.string().min(40).max(255), favoriteStopIds: z.array(z.string().min(1).max(160)).max(40), alertRadiusMeters: z.union([z.literal(500), z.literal(1000)]) })).mutation(async ({ input }) => { await db.upsertRemoteAlertSubscription(input); return { ok: true } as const; }),
   }),
 
   // TODO: add feature routers here, e.g.

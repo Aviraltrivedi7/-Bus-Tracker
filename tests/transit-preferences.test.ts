@@ -12,4 +12,9 @@ describe("favourite stop preferences", () => {
     expect(merged).toEqual({ ...defaultTransitPreferences, savedRoutes: ["ke1"] });
     expect(merged.favoriteStops).toEqual([]);
   });
+
+  it("keeps a selected 500 m or 1 km alert radius in persisted preferences", () => {
+    expect(mergeTransitPreferences({ alertRadiusMeters: 500 }).alertRadiusMeters).toBe(500);
+    expect(mergeTransitPreferences({ alertRadiusMeters: 1000 }).alertRadiusMeters).toBe(1000);
+  });
 });

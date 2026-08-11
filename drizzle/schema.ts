@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { boolean, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -25,4 +25,14 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+export const remoteAlertSubscriptions = mysqlTable("remote_alert_subscriptions", {
+  id: int("id").autoincrement().primaryKey(),
+  deviceToken: varchar("device_token", { length: 255 }).notNull().unique(),
+  favoriteStopIds: text("favorite_stop_ids").notNull(),
+  alertRadiusMeters: int("alert_radius_meters").notNull().default(1000),
+  enabled: boolean("enabled").notNull().default(true),
+  recentAlertLog: text("recent_alert_log").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
+});
+export type RemoteAlertSubscription = typeof remoteAlertSubscriptions.$inferSelect;

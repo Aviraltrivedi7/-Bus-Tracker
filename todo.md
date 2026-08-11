@@ -40,3 +40,13 @@
 - [x] Send rate-limited local notifications when an eligible live bus enters a favourite-stop arrival radius while the tracker is active.
 - [x] Add a system share-sheet action to selected live-bus details without exposing portal device identifiers.
 - [x] Validate notification, proximity-alert, and sharing behaviour with deterministic tests and mobile-compatible interaction states.
+- [x] Add a 500 m or 1 km favourite-stop alert-radius preference in Settings and persist it locally.
+- [x] Verify whether the public Kanpur source exposes complete intermediate-stop locations and ETA; preserve explicit unavailable states if it does not.
+- [ ] Configure remote background push notifications only after an authorised live feed, Expo push credential, and mobile build credentials are available.
+- [ ] Integrate authorised intermediate-stop ETA and accurate alert triggers if the required official feed becomes available.
+- [x] Validate radius preferences, data-availability states, and notification behaviour before saving the enhanced checkpoint.
+- [x] Prepare the selected public-GPS remote-monitor path for eligible route endpoints, with no inferred intermediate-stop ETA.
+- [ ] Register device push tokens securely and provision Android/iOS push credentials for remote delivery.
+- [x] Add a continuously running endpoint monitor that polls the public portal safely and sends cooldown-protected alerts.
+- [ ] Validate remote alert delivery on a physical mobile build before publishing the upgrade.
+- [x] Apply the supplied Firebase service-account JSON securely to server-side remote alert delivery.

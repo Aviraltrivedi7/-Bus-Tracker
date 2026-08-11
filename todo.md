@@ -20,3 +20,4 @@
 - [x] Implement the selected verified-data experience with route/fare source labels and explicit effective-date or availability states.
 - [x] Add a safe official live-tracking handoff to Chalo/eCityBus rather than displaying simulated vehicle positions.
 - [x] Redesign the route and live-status interface around source freshness, stop visibility, fare context, and one-handed use.
+- [x] Fix Expo Go rendering the app in dark mode instead of the intended light transit interface.

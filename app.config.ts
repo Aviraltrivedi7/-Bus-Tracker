@@ -45,16 +45,20 @@ const config: ExpoConfig = {
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: env.scheme,
-  userInterfaceStyle: "automatic",
+  userInterfaceStyle: "light",
+  backgroundColor: "#F5F8FC",
   newArchEnabled: true,
   ios: {
     supportsTablet: true,
+    userInterfaceStyle: "light",
+    backgroundColor: "#F5F8FC",
     bundleIdentifier: env.iosBundleId,
     "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
   },
   android: {
+    userInterfaceStyle: "light",
     adaptiveIcon: {
       backgroundColor: "#E6F4FE",
       foregroundImage: "./assets/images/android-icon-foreground.png",
@@ -105,12 +109,10 @@ const config: ExpoConfig = {
         image: "./assets/images/splash-icon.png",
         imageWidth: 200,
         resizeMode: "contain",
-        backgroundColor: "#ffffff",
-        dark: {
-          backgroundColor: "#000000",
-        },
+        backgroundColor: "#F5F8FC",
       },
     ],
+    "expo-system-ui",
     [
       "expo-build-properties",
       {

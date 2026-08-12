@@ -77,3 +77,5 @@
 - [x] Validate focused-stop, expanded-route, and simulation-control interactions before saving the enhanced checkpoint.
 - [x] Add swipe gestures to navigate between focused route stop information cards.
 - [x] Validate gesture navigation at route boundaries and alongside existing card controls before saving the enhanced checkpoint.
+- [x] Analyse the current server, database, transit proxy, and notification architecture for a full backend setup plan.
+- [x] Produce an implementation-ready backend prompt that preserves real-data boundaries and avoids publishing.

@@ -75,3 +75,5 @@
 - [x] Add an expand control for a larger landscape-style route overview.
 - [x] Add pause and resume controls for the demo bus-progress simulation.
 - [x] Validate focused-stop, expanded-route, and simulation-control interactions before saving the enhanced checkpoint.
+- [x] Add swipe gestures to navigate between focused route stop information cards.
+- [x] Validate gesture navigation at route boundaries and alongside existing card controls before saving the enhanced checkpoint.

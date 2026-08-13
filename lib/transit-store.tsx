@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
-import { defaultTransitPreferences, mergeTransitPreferences, rememberRoute, toggleId, type SavedDataSyncOperation, type TransitPreferences } from "@/lib/transit-preferences";
+import { defaultTransitPreferences, mergeTransitPreferences, rememberRoute, toggleId, type SavedDataSyncOperation, type SyncHistoryEntry, type TransitPreferences } from "@/lib/transit-preferences";
 
 type TransitStore = TransitPreferences & {
   isReady: boolean;
@@ -42,6 +42,7 @@ type TransitStore = TransitPreferences & {
   presentSavedRouteConflict: (conflict: { routeId: string; serverHasRoute: boolean }) => void;
   resolveSavedRouteConflict: (choice: "local" | "server") => void;
   recordSyncedSavedRoutes: (routeIds: string[]) => void;
+  appendSyncHistory: (entry: Omit<SyncHistoryEntry, "id" | "at">) => void;
 };
 
 const STORAGE_KEY = "bus-tracker-pro-preferences-v1";
@@ -160,10 +161,20 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
         if (choice === "local") return { ...current, lastSyncedSavedRoutes };
         return { ...current, savedRoutes: serverHasRoute ? [...new Set([...current.savedRoutes, routeId])] : current.savedRoutes.filter((id) => id !== routeId), savedDataSyncOutbox: current.savedDataSyncOutbox.filter((operation) => operation.key !== `savedRoute:${routeId}`), lastSyncedSavedRoutes, savedRoutesCacheUpdatedAt: new Date().toISOString() };
       });
+      const routeLabel = `Route ${routeId.toUpperCase()}`;
+      const detail = choice === "local" ? "Kept this device’s pending saved-route choice." : "Applied the saved-route choice already present on the server.";
+      updatePreferences((current) => {
+        const record: SyncHistoryEntry = { id: `${Date.now()}-conflict-${routeId}`, at: new Date().toISOString(), kind: "conflict", title: `${routeLabel} conflict resolved`, detail };
+        return { ...current, syncHistory: [record, ...current.syncHistory].slice(0, 20) };
+      });
       setSavedRouteConflict(null);
       setSavedDataAutoSyncRevision((revision) => revision + 1);
     },
     recordSyncedSavedRoutes: (routeIds) => updatePreferences((current) => ({ ...current, lastSyncedSavedRoutes: [...new Set(routeIds)] })),
+    appendSyncHistory: (entry) => updatePreferences((current) => {
+      const record: SyncHistoryEntry = { id: `${Date.now()}-${entry.kind}`, at: new Date().toISOString(), ...entry };
+      return { ...current, syncHistory: [record, ...current.syncHistory].slice(0, 20) };
+    }),
     recordSavedDataSync: (timestamp) => updatePreferences((current) => ({ ...current, lastSavedDataSyncedAt: timestamp })),
   }), [clearLocalCache, isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, savedDataAutoRetry, savedDataAutoSyncRevision, savedDataCacheRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, savedRouteConflict, updatePreferences]);
 

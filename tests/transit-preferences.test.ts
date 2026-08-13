@@ -36,4 +36,8 @@ describe("favourite stop preferences", () => {
   it("persists the saved-route baseline used for future conflict checks", () => {
     expect(mergeTransitPreferences({ lastSyncedSavedRoutes: ["ke1", "ke2"] }).lastSyncedSavedRoutes).toEqual(["ke1", "ke2"]);
   });
+  it("preserves bounded user-visible sync history entries", () => {
+    const history = [{ id: "sync-1", at: "2026-08-13T10:40:00.000Z", kind: "success" as const, title: "Manual sync completed", detail: "Saved routes updated." }];
+    expect(mergeTransitPreferences({ syncHistory: history }).syncHistory).toEqual(history);
+  });
 });

@@ -38,6 +38,7 @@ export function SavedDataSyncBridge() {
     setSavedDataAutoRetry,
     presentSavedRouteConflict,
     recordSyncedSavedRoutes,
+    appendSyncHistory,
     recordSavedDataSync,
     requestBackgroundSavedDataSync,
   } = useTransitStore();
@@ -65,11 +66,12 @@ export function SavedDataSyncBridge() {
     const retryDelay = [5_000, 15_000, 45_000][autoRetryCount.current];
     autoRetryCount.current += 1;
     setSavedDataAutoRetry({ attempt: autoRetryCount.current, total: 3 });
+    appendSyncHistory({ kind: "retry", title: `Background retry ${autoRetryCount.current} of 3 queued`, detail: `Saved data will retry automatically in ${Math.round(retryDelay / 1000)} seconds.` });
     autoRetryTimer.current = setTimeout(() => {
       autoRetryTimer.current = null;
       requestBackgroundSavedDataSync();
     }, retryDelay);
-  }, [isInternetReachable, requestBackgroundSavedDataSync, setSavedDataAutoRetry]);
+  }, [appendSyncHistory, isInternetReachable, requestBackgroundSavedDataSync, setSavedDataAutoRetry]);
 
   const sync = useCallback(async (manual: boolean) => {
     if (!isReady || !isAuthenticated || !user || !isInternetReachable) return;
@@ -136,15 +138,17 @@ export function SavedDataSyncBridge() {
       setSavedDataSyncStatus("idle");
       autoRetryCount.current = 0;
       clearAutoRetry();
+      appendSyncHistory({ kind: "success", title: manual ? "Manual sync completed" : "Background sync completed", detail: "Saved routes and favourite stops were reconciled successfully." });
       if (manual) setSavedDataSyncFeedback({ kind: "success", message: "Saved routes and favourite stops are up to date." });
     } catch (error) {
       // Keep the local outbox intact for the next foreground/session retry.
       if (isUnauthorized(error)) mergedUserId.current = null;
       setSavedDataSyncStatus(isUnauthorized(error) ? "idle" : "error");
+      appendSyncHistory({ kind: "failure", title: manual ? "Manual sync could not finish" : "Background sync could not finish", detail: isUnauthorized(error) ? "Sign in again before synchronizing saved data." : "Changes remain safely cached on this device." });
       if (manual) setSavedDataSyncFeedback({ kind: "error", message: isUnauthorized(error) ? "Please sign in again before syncing." : "Sync could not finish. Your changes remain safely on this device." });
       if (!manual && !isUnauthorized(error)) scheduleAutoRetry();
     }
-  }, [alertRadiusMeters, clearAutoRetry, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isInternetReachable, isReady, lastSavedDataSyncedAt, lastSyncedSavedRoutes, mergeLocal, presentSavedRouteConflict, recordSavedDataSync, recordSyncedSavedRoutes, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, savedRoutesQuery, scheduleAutoRetry, setSavedDataSyncFeedback, setSavedDataSyncStatus, upsertFavourite, user]);
+  }, [alertRadiusMeters, appendSyncHistory, clearAutoRetry, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isInternetReachable, isReady, lastSavedDataSyncedAt, lastSyncedSavedRoutes, mergeLocal, presentSavedRouteConflict, recordSavedDataSync, recordSyncedSavedRoutes, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, savedRoutesQuery, scheduleAutoRetry, setSavedDataSyncFeedback, setSavedDataSyncStatus, upsertFavourite, user]);
 
   useEffect(() => {
     mergedUserId.current = null;

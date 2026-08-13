@@ -96,3 +96,5 @@
 - [x] Add a confirmation-protected Clear Local Cache control that preserves user safety and communicates its scope.
 - [x] Add pull-to-refresh manual synchronization to the Saved routes list with connection-aware feedback.
 - [x] Detect local-versus-server saved-route conflicts and present an explicit user choice before resolving them.
+- [x] Replace the basic route conflict alert with a side-by-side local-versus-server comparison sheet.
+- [x] Persist a bounded, user-readable history of sync outcomes, retries, and resolved route conflicts in Settings.

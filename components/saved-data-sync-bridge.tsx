@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { AppState } from "react-native";
 
 import { useAuth } from "@/hooks/use-auth";
+import { useInternetReachability } from "@/hooks/use-internet-reachability";
 import { useTransitStore } from "@/lib/transit-store";
 import { trpc } from "@/lib/trpc";
 
@@ -16,6 +17,7 @@ function isUnauthorized(error: unknown) {
  */
 export function SavedDataSyncBridge() {
   const { user, isAuthenticated } = useAuth();
+  const isInternetReachable = useInternetReachability();
   const {
     isReady,
     savedRoutes,
@@ -37,14 +39,31 @@ export function SavedDataSyncBridge() {
   const completedSyncKey = useRef<string | null>(null);
   const completedManualRequest = useRef(0);
   const appState = useRef(AppState.currentState);
+  const autoRetryCount = useRef(0);
+  const autoRetryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mergeLocal = trpc.savedData.mergeLocal.useMutation();
   const saveRoute = trpc.savedRoutes.save.useMutation();
   const removeRoute = trpc.savedRoutes.remove.useMutation();
   const upsertFavourite = trpc.favouriteStops.upsert.useMutation();
   const removeFavourite = trpc.favouriteStops.remove.useMutation();
 
+  const clearAutoRetry = useCallback(() => {
+    if (autoRetryTimer.current) clearTimeout(autoRetryTimer.current);
+    autoRetryTimer.current = null;
+  }, []);
+
+  const scheduleAutoRetry = useCallback(() => {
+    if (!isInternetReachable || autoRetryCount.current >= 3 || autoRetryTimer.current) return;
+    const retryDelay = [5_000, 15_000, 45_000][autoRetryCount.current];
+    autoRetryCount.current += 1;
+    autoRetryTimer.current = setTimeout(() => {
+      autoRetryTimer.current = null;
+      requestBackgroundSavedDataSync();
+    }, retryDelay);
+  }, [isInternetReachable, requestBackgroundSavedDataSync]);
+
   const sync = useCallback(async (manual: boolean) => {
-    if (!isReady || !isAuthenticated || !user) return;
+    if (!isReady || !isAuthenticated || !user || !isInternetReachable) return;
 
     try {
       setSavedDataSyncStatus("syncing");
@@ -88,24 +107,31 @@ export function SavedDataSyncBridge() {
       }
       recordSavedDataSync(new Date().toISOString());
       setSavedDataSyncStatus("idle");
+      autoRetryCount.current = 0;
+      clearAutoRetry();
       if (manual) setSavedDataSyncFeedback({ kind: "success", message: "Saved routes and favourite stops are up to date." });
     } catch (error) {
       // Keep the local outbox intact for the next foreground/session retry.
       if (isUnauthorized(error)) mergedUserId.current = null;
       setSavedDataSyncStatus(isUnauthorized(error) ? "idle" : "error");
       if (manual) setSavedDataSyncFeedback({ kind: "error", message: isUnauthorized(error) ? "Please sign in again before syncing." : "Sync could not finish. Your changes remain safely on this device." });
+      if (!manual && !isUnauthorized(error)) scheduleAutoRetry();
     }
-  }, [alertRadiusMeters, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isReady, mergeLocal, recordSavedDataSync, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, setSavedDataSyncFeedback, setSavedDataSyncStatus, upsertFavourite, user]);
+  }, [alertRadiusMeters, clearAutoRetry, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isInternetReachable, isReady, mergeLocal, recordSavedDataSync, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, scheduleAutoRetry, setSavedDataSyncFeedback, setSavedDataSyncStatus, upsertFavourite, user]);
 
   useEffect(() => {
-    if (!isReady || !isAuthenticated || !user) return;
+    if (!isReady || !isAuthenticated || !user || !isInternetReachable) return;
     const manual = savedDataSyncRequestRevision > completedManualRequest.current;
     const syncKey = `${user.id}:${savedDataSyncRequestRevision}:${savedDataAutoSyncRevision}:${savedDataSyncOutbox.map((operation) => operation.key).join("|")}`;
     if (completedSyncKey.current === syncKey) return;
     completedSyncKey.current = syncKey;
     if (manual) completedManualRequest.current = savedDataSyncRequestRevision;
     void sync(manual);
-  }, [isAuthenticated, isReady, savedDataAutoSyncRevision, savedDataSyncOutbox, savedDataSyncRequestRevision, sync, user]);
+  }, [isAuthenticated, isInternetReachable, isReady, savedDataAutoSyncRevision, savedDataSyncOutbox, savedDataSyncRequestRevision, sync, user]);
+
+  useEffect(() => {
+    if (isInternetReachable) requestBackgroundSavedDataSync();
+  }, [isInternetReachable, requestBackgroundSavedDataSync]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (nextState) => {
@@ -114,6 +140,8 @@ export function SavedDataSyncBridge() {
     });
     return () => subscription.remove();
   }, [requestBackgroundSavedDataSync]);
+
+  useEffect(() => () => clearAutoRetry(), [clearAutoRetry]);
 
   return null;
 }

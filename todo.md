@@ -88,3 +88,5 @@
 - [ ] Confirm that the uploaded `google-services.json` is available at the project root and matches the Android package before generating a physical test build.
 - [x] Add a clear success or error toast after a user-triggered manual synchronization attempt.
 - [x] Trigger a silent saved-data reconciliation when an authenticated user opens or returns to the app.
+- [x] Add bounded, network-aware retries for failed silent auto-sync attempts.
+- [x] Add an offline indicator that disables manual synchronization and explains the connection requirement.

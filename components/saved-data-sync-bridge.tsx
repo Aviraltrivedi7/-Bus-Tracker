@@ -25,8 +25,12 @@ export function SavedDataSyncBridge() {
     savedDataSyncOutbox,
     replaceSyncedSavedData,
     clearSavedDataSyncOperation,
+    savedDataSyncRequestRevision,
+    setSavedDataSyncStatus,
+    recordSavedDataSync,
   } = useTransitStore();
   const mergedUserId = useRef<number | null>(null);
+  const completedSyncKey = useRef<string | null>(null);
   const mergeLocal = trpc.savedData.mergeLocal.useMutation();
   const saveRoute = trpc.savedRoutes.save.useMutation();
   const removeRoute = trpc.savedRoutes.remove.useMutation();
@@ -37,6 +41,7 @@ export function SavedDataSyncBridge() {
     if (!isReady || !isAuthenticated || !user) return;
 
     try {
+      setSavedDataSyncStatus("syncing");
       if (mergedUserId.current !== user.id) {
         const result = await mergeLocal.mutateAsync({
           routeIds: savedRoutes,
@@ -75,15 +80,22 @@ export function SavedDataSyncBridge() {
         }
         clearSavedDataSyncOperation(operation.key);
       }
+      recordSavedDataSync(new Date().toISOString());
+      setSavedDataSyncStatus("idle");
     } catch (error) {
       // Keep the local outbox intact for the next foreground/session retry.
       if (isUnauthorized(error)) mergedUserId.current = null;
+      setSavedDataSyncStatus(isUnauthorized(error) ? "idle" : "error");
     }
-  }, [alertRadiusMeters, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isReady, mergeLocal, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, upsertFavourite, user]);
+  }, [alertRadiusMeters, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isReady, mergeLocal, recordSavedDataSync, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, setSavedDataSyncStatus, upsertFavourite, user]);
 
   useEffect(() => {
+    if (!isReady || !isAuthenticated || !user) return;
+    const syncKey = `${user.id}:${savedDataSyncRequestRevision}:${savedDataSyncOutbox.map((operation) => operation.key).join("|")}`;
+    if (completedSyncKey.current === syncKey) return;
+    completedSyncKey.current = syncKey;
     void sync();
-  }, [sync]);
+  }, [isAuthenticated, isReady, savedDataSyncOutbox, savedDataSyncRequestRevision, sync, user]);
 
   return null;
 }

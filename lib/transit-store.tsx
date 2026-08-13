@@ -24,6 +24,12 @@ type TransitStore = TransitPreferences & {
   savedDataSyncOutbox: SavedDataSyncOperation[];
   replaceSyncedSavedData: (input: { savedRoutes: string[]; favouriteStops: Array<{ stopId: string; nickname: string | null; alertRadiusMeters: number; alertEnabled: boolean }> }) => void;
   clearSavedDataSyncOperation: (key: string) => void;
+  lastSavedDataSyncedAt: string | null;
+  savedDataSyncStatus: "idle" | "syncing" | "error";
+  requestSavedDataSync: () => void;
+  setSavedDataSyncStatus: (status: "idle" | "syncing" | "error") => void;
+  recordSavedDataSync: (timestamp: string) => void;
+  savedDataSyncRequestRevision: number;
 };
 
 const STORAGE_KEY = "bus-tracker-pro-preferences-v1";
@@ -36,6 +42,8 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
   const [lastRefreshed, setLastRefreshed] = useState(() => new Date().toISOString());
   const [remoteRegistrationStatus, setRemoteRegistrationStatus] = useState<"idle" | "registering" | "registered" | "unavailable" | "error">("idle");
   const [remoteRegistrationRevision, setRemoteRegistrationRevision] = useState(0);
+  const [savedDataSyncStatus, setSavedDataSyncStatus] = useState<"idle" | "syncing" | "error">("idle");
+  const [savedDataSyncRequestRevision, setSavedDataSyncRequestRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -71,6 +79,8 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     lastRefreshed,
     remoteRegistrationStatus,
     remoteRegistrationRevision,
+    savedDataSyncStatus,
+    savedDataSyncRequestRevision,
     toggleSavedRoute: (routeId) => updatePreferences((current) => {
       const isRemoving = current.savedRoutes.includes(routeId);
       const next = { ...current, savedRoutes: toggleId(current.savedRoutes, routeId) };
@@ -97,7 +107,10 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
       return { ...current, savedRoutes: [...new Set([...current.savedRoutes, ...input.savedRoutes])], favoriteStops: favouriteStops, favoriteStopRadii, favoriteStopNicknames };
     }),
     clearSavedDataSyncOperation: (key) => updatePreferences((current) => ({ ...current, savedDataSyncOutbox: current.savedDataSyncOutbox.filter((item) => item.key !== key) })),
-  }), [isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, updatePreferences]);
+    requestSavedDataSync: () => setSavedDataSyncRequestRevision((revision) => revision + 1),
+    setSavedDataSyncStatus,
+    recordSavedDataSync: (timestamp) => updatePreferences((current) => ({ ...current, lastSavedDataSyncedAt: timestamp })),
+  }), [isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, savedDataSyncRequestRevision, savedDataSyncStatus, updatePreferences]);
 
   return <TransitStoreContext.Provider value={value}>{children}</TransitStoreContext.Provider>;
 }

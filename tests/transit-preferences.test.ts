@@ -27,4 +27,7 @@ describe("favourite stop preferences", () => {
   it("adds an empty sync outbox to preferences saved before server sync existed", () => {
     expect(mergeTransitPreferences({ savedRoutes: ["ke1"] }).savedDataSyncOutbox).toEqual([]);
   });
+  it("persists the last successful server synchronization time", () => {
+    expect(mergeTransitPreferences({ lastSavedDataSyncedAt: "2026-08-13T10:00:00.000Z" }).lastSavedDataSyncedAt).toBe("2026-08-13T10:00:00.000Z");
+  });
 });

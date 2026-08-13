@@ -83,3 +83,6 @@
 - [x] Add authenticated saved-route and favourite-stop backend contracts with a safe migration path for sync.
 - [x] Implement safe authenticated synchronization, offline fallback, and conflict handling for saved routes and favourite stops only where backend endpoints are available.
 - [x] Prepare and validate a physical Android development-build Firebase FCM test checklist without publishing the app.
+- [x] Add a manual Sync Now action with active-sync feedback and a persisted last-synced timestamp in Settings.
+- [ ] Validate the uploaded Firebase Android configuration and connect it to the Android build configuration without publishing.
+- [ ] Confirm that the uploaded `google-services.json` is available at the project root and matches the Android package before generating a physical test build.

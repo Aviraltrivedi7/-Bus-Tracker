@@ -79,3 +79,7 @@
 - [x] Validate gesture navigation at route boundaries and alongside existing card controls before saving the enhanced checkpoint.
 - [x] Analyse the current server, database, transit proxy, and notification architecture for a full backend setup plan.
 - [x] Produce an implementation-ready backend prompt that preserves real-data boundaries and avoids publishing.
+- [x] Review available authenticated backend contracts before replacing local saved-route and favourite-stop persistence with server sync.
+- [x] Add authenticated saved-route and favourite-stop backend contracts with a safe migration path for sync.
+- [x] Implement safe authenticated synchronization, offline fallback, and conflict handling for saved routes and favourite stops only where backend endpoints are available.
+- [x] Prepare and validate a physical Android development-build Firebase FCM test checklist without publishing the app.

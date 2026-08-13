@@ -1,3 +1,7 @@
+export type SavedDataSyncOperation =
+  | { key: string; resource: "savedRoute"; action: "save" | "remove"; routeId: string }
+  | { key: string; resource: "favouriteStop"; action: "upsert" | "remove"; stopId: string; nickname?: string | null; alertRadiusMeters?: 500 | 1000; alertEnabled?: boolean };
+
 export type TransitPreferences = {
   savedRoutes: string[];
   alertedRoutes: string[];
@@ -10,6 +14,7 @@ export type TransitPreferences = {
   viewedRoutes: string[];
   alertsRead: boolean;
   inAppAlertsEnabled: boolean;
+  savedDataSyncOutbox: SavedDataSyncOperation[];
 };
 
 export const defaultTransitPreferences: TransitPreferences = {
@@ -24,6 +29,7 @@ export const defaultTransitPreferences: TransitPreferences = {
   viewedRoutes: [],
   alertsRead: false,
   inAppAlertsEnabled: true,
+  savedDataSyncOutbox: [],
 };
 
 export function toggleId(items: string[], value: string) {

@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
-import { defaultTransitPreferences, mergeTransitPreferences, rememberRoute, toggleId, type TransitPreferences } from "@/lib/transit-preferences";
+import { defaultTransitPreferences, mergeTransitPreferences, rememberRoute, toggleId, type SavedDataSyncOperation, type TransitPreferences } from "@/lib/transit-preferences";
 
 type TransitStore = TransitPreferences & {
   isReady: boolean;
@@ -21,6 +21,9 @@ type TransitStore = TransitPreferences & {
   markAlertsRead: () => void;
   setInAppAlertsEnabled: (enabled: boolean) => void;
   refreshSnapshot: () => void;
+  savedDataSyncOutbox: SavedDataSyncOperation[];
+  replaceSyncedSavedData: (input: { savedRoutes: string[]; favouriteStops: Array<{ stopId: string; nickname: string | null; alertRadiusMeters: number; alertEnabled: boolean }> }) => void;
+  clearSavedDataSyncOperation: (key: string) => void;
 };
 
 const STORAGE_KEY = "bus-tracker-pro-preferences-v1";
@@ -57,27 +60,44 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     });
   }, []);
 
+  const queueSavedDataOperation = useCallback((current: TransitPreferences, operation: SavedDataSyncOperation) => ({
+    ...current,
+    savedDataSyncOutbox: [...current.savedDataSyncOutbox.filter((item) => item.key !== operation.key), operation],
+  }), []);
+
   const value = useMemo<TransitStore>(() => ({
     ...preferences,
     isReady,
     lastRefreshed,
     remoteRegistrationStatus,
     remoteRegistrationRevision,
-    toggleSavedRoute: (routeId) => updatePreferences((current) => ({ ...current, savedRoutes: toggleId(current.savedRoutes, routeId) })),
+    toggleSavedRoute: (routeId) => updatePreferences((current) => {
+      const isRemoving = current.savedRoutes.includes(routeId);
+      const next = { ...current, savedRoutes: toggleId(current.savedRoutes, routeId) };
+      return queueSavedDataOperation(next, { key: `savedRoute:${routeId}`, resource: "savedRoute", action: isRemoving ? "remove" : "save", routeId });
+    }),
     toggleRouteAlert: (routeId) => updatePreferences((current) => ({ ...current, alertedRoutes: toggleId(current.alertedRoutes, routeId) })),
-    toggleFavoriteStop: (stopId) => updatePreferences((current) => { const isRemoving = current.favoriteStops.includes(stopId); const favoriteStopRadii = { ...current.favoriteStopRadii }; const favoriteStopNicknames = { ...current.favoriteStopNicknames }; if (isRemoving) { delete favoriteStopRadii[stopId]; delete favoriteStopNicknames[stopId]; } return { ...current, favoriteStops: toggleId(current.favoriteStops, stopId), favoriteStopRadii, favoriteStopNicknames }; }),
+    toggleFavoriteStop: (stopId) => updatePreferences((current) => { const isRemoving = current.favoriteStops.includes(stopId); const favoriteStopRadii = { ...current.favoriteStopRadii }; const favoriteStopNicknames = { ...current.favoriteStopNicknames }; if (isRemoving) { delete favoriteStopRadii[stopId]; delete favoriteStopNicknames[stopId]; } const next = { ...current, favoriteStops: toggleId(current.favoriteStops, stopId), favoriteStopRadii, favoriteStopNicknames }; return queueSavedDataOperation(next, isRemoving ? { key: `favouriteStop:${stopId}`, resource: "favouriteStop", action: "remove", stopId } : { key: `favouriteStop:${stopId}`, resource: "favouriteStop", action: "upsert", stopId, nickname: next.favoriteStopNicknames[stopId] ?? null, alertRadiusMeters: next.favoriteStopRadii[stopId] ?? next.alertRadiusMeters, alertEnabled: true }); }),
     setNativeAlertsEnabled: (enabled) => updatePreferences((current) => ({ ...current, nativeAlertsEnabled: enabled })),
     recordProximityAlert: (key) => updatePreferences((current) => ({ ...current, proximityAlertLog: { ...current.proximityAlertLog, [key]: Date.now() } })),
     setAlertRadiusMeters: (radius) => updatePreferences((current) => ({ ...current, alertRadiusMeters: radius })),
-    setFavoriteStopRadius: (stopId, radius) => updatePreferences((current) => ({ ...current, favoriteStopRadii: { ...current.favoriteStopRadii, [stopId]: radius } })),
-    setFavoriteStopNickname: (stopId, nickname) => updatePreferences((current) => { const favoriteStopNicknames = { ...current.favoriteStopNicknames }; const normalized = nickname.trim().slice(0, 36); if (normalized) favoriteStopNicknames[stopId] = normalized; else delete favoriteStopNicknames[stopId]; return { ...current, favoriteStopNicknames }; }),
+    setFavoriteStopRadius: (stopId, radius) => updatePreferences((current) => { const next = { ...current, favoriteStopRadii: { ...current.favoriteStopRadii, [stopId]: radius } }; return next.favoriteStops.includes(stopId) ? queueSavedDataOperation(next, { key: `favouriteStop:${stopId}`, resource: "favouriteStop", action: "upsert", stopId, nickname: next.favoriteStopNicknames[stopId] ?? null, alertRadiusMeters: radius, alertEnabled: true }) : next; }),
+    setFavoriteStopNickname: (stopId, nickname) => updatePreferences((current) => { const favoriteStopNicknames = { ...current.favoriteStopNicknames }; const normalized = nickname.trim().slice(0, 36); if (normalized) favoriteStopNicknames[stopId] = normalized; else delete favoriteStopNicknames[stopId]; const next = { ...current, favoriteStopNicknames }; return next.favoriteStops.includes(stopId) ? queueSavedDataOperation(next, { key: `favouriteStop:${stopId}`, resource: "favouriteStop", action: "upsert", stopId, nickname: next.favoriteStopNicknames[stopId] ?? null, alertRadiusMeters: next.favoriteStopRadii[stopId] ?? next.alertRadiusMeters, alertEnabled: true }) : next; }),
     setRemoteRegistrationStatus,
     refreshRemoteRegistration: () => setRemoteRegistrationRevision((revision) => revision + 1),
     recordRouteView: (routeId) => updatePreferences((current) => ({ ...current, viewedRoutes: rememberRoute(current.viewedRoutes, routeId) })),
     markAlertsRead: () => updatePreferences((current) => ({ ...current, alertsRead: true })),
     setInAppAlertsEnabled: (enabled) => updatePreferences((current) => ({ ...current, inAppAlertsEnabled: enabled })),
     refreshSnapshot: () => setLastRefreshed(new Date().toISOString()),
-  }), [isReady, lastRefreshed, preferences, remoteRegistrationRevision, remoteRegistrationStatus, updatePreferences]);
+    replaceSyncedSavedData: (input) => updatePreferences((current) => {
+      const favouriteStops = [...new Set([...current.favoriteStops, ...input.favouriteStops.filter((stop) => stop.alertEnabled).map((stop) => stop.stopId)])];
+      const favoriteStopRadii = { ...current.favoriteStopRadii };
+      const favoriteStopNicknames = { ...current.favoriteStopNicknames };
+      input.favouriteStops.forEach((stop) => { favoriteStopRadii[stop.stopId] = stop.alertRadiusMeters === 500 ? 500 : 1000; if (stop.nickname) favoriteStopNicknames[stop.stopId] = stop.nickname; });
+      return { ...current, savedRoutes: [...new Set([...current.savedRoutes, ...input.savedRoutes])], favoriteStops: favouriteStops, favoriteStopRadii, favoriteStopNicknames };
+    }),
+    clearSavedDataSyncOperation: (key) => updatePreferences((current) => ({ ...current, savedDataSyncOutbox: current.savedDataSyncOutbox.filter((item) => item.key !== key) })),
+  }), [isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, updatePreferences]);
 
   return <TransitStoreContext.Provider value={value}>{children}</TransitStoreContext.Provider>;
 }

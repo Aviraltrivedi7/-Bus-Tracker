@@ -24,4 +24,7 @@ describe("favourite stop preferences", () => {
   it("persists and reads favourite-stop nicknames", () => {
     expect(mergeTransitPreferences({ favoriteStopNicknames: { "sanjeev-nagar": "Home stop" } }).favoriteStopNicknames["sanjeev-nagar"]).toBe("Home stop");
   });
+  it("adds an empty sync outbox to preferences saved before server sync existed", () => {
+    expect(mergeTransitPreferences({ savedRoutes: ["ke1"] }).savedDataSyncOutbox).toEqual([]);
+  });
 });

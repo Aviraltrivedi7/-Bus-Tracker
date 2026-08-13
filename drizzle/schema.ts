@@ -1,4 +1,4 @@
-import { boolean, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { boolean, index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -36,3 +36,30 @@ export const remoteAlertSubscriptions = mysqlTable("remote_alert_subscriptions",
   updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
 });
 export type RemoteAlertSubscription = typeof remoteAlertSubscriptions.$inferSelect;
+
+export const userSavedRoutes = mysqlTable("user_saved_routes", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("user_id").notNull(),
+  routeId: varchar("route_id", { length: 160 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  uniqueIndex("user_saved_routes_user_route_unique").on(table.userId, table.routeId),
+  index("user_saved_routes_user_index").on(table.userId),
+]);
+export type UserSavedRoute = typeof userSavedRoutes.$inferSelect;
+
+export const userFavouriteStops = mysqlTable("user_favourite_stops", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("user_id").notNull(),
+  stopId: varchar("stop_id", { length: 160 }).notNull(),
+  nickname: varchar("nickname", { length: 36 }),
+  alertRadiusMeters: int("alert_radius_meters").notNull().default(1000),
+  alertEnabled: boolean("alert_enabled").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  uniqueIndex("user_favourite_stops_user_stop_unique").on(table.userId, table.stopId),
+  index("user_favourite_stops_user_index").on(table.userId),
+]);
+export type UserFavouriteStop = typeof userFavouriteStops.$inferSelect;

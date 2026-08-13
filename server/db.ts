@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, remoteAlertSubscriptions, users } from "../drizzle/schema";
+import { InsertUser, remoteAlertSubscriptions, userFavouriteStops, userSavedRoutes, users } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -96,3 +96,54 @@ export async function upsertRemoteAlertSubscription(input: { deviceToken: string
 }
 export async function listRemoteAlertSubscriptions() { const db = await getDb(); return db ? db.select().from(remoteAlertSubscriptions).where(eq(remoteAlertSubscriptions.enabled, true)) : []; }
 export async function updateRemoteAlertLog(id: number, recentAlertLog: Record<string, number>) { const db = await getDb(); if (db) await db.update(remoteAlertSubscriptions).set({ recentAlertLog: JSON.stringify(recentAlertLog), updatedAt: new Date() }).where(eq(remoteAlertSubscriptions.id, id)); }
+
+export type FavouriteStopInput = {
+  stopId: string;
+  nickname?: string | null;
+  alertRadiusMeters: 500 | 1000;
+  alertEnabled: boolean;
+};
+
+export async function listUserSavedRoutes(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Saved route storage is unavailable.");
+  return db.select().from(userSavedRoutes).where(eq(userSavedRoutes.userId, userId)).orderBy(userSavedRoutes.createdAt);
+}
+
+export async function saveUserRoute(userId: number, routeId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Saved route storage is unavailable.");
+  await db.insert(userSavedRoutes).values({ userId, routeId }).onDuplicateKeyUpdate({ set: { updatedAt: new Date() } });
+}
+
+export async function removeUserRoute(userId: number, routeId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Saved route storage is unavailable.");
+  await db.delete(userSavedRoutes).where(and(eq(userSavedRoutes.userId, userId), eq(userSavedRoutes.routeId, routeId)));
+}
+
+export async function listUserFavouriteStops(userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Favourite stop storage is unavailable.");
+  return db.select().from(userFavouriteStops).where(eq(userFavouriteStops.userId, userId)).orderBy(userFavouriteStops.createdAt);
+}
+
+export async function upsertUserFavouriteStop(userId: number, input: FavouriteStopInput) {
+  const db = await getDb();
+  if (!db) throw new Error("Favourite stop storage is unavailable.");
+  const nickname = input.nickname?.trim().slice(0, 36) || null;
+  await db.insert(userFavouriteStops).values({ userId, stopId: input.stopId, nickname, alertRadiusMeters: input.alertRadiusMeters, alertEnabled: input.alertEnabled }).onDuplicateKeyUpdate({ set: { nickname, alertRadiusMeters: input.alertRadiusMeters, alertEnabled: input.alertEnabled, updatedAt: new Date() } });
+}
+
+export async function removeUserFavouriteStop(userId: number, stopId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Favourite stop storage is unavailable.");
+  await db.delete(userFavouriteStops).where(and(eq(userFavouriteStops.userId, userId), eq(userFavouriteStops.stopId, stopId)));
+}
+
+export async function mergeUserSavedData(userId: number, input: { routeIds: string[]; favouriteStops: FavouriteStopInput[] }) {
+  await Promise.all(input.routeIds.map((routeId) => saveUserRoute(userId, routeId)));
+  await Promise.all(input.favouriteStops.map((stop) => upsertUserFavouriteStop(userId, stop)));
+  const [savedRoutes, favouriteStops] = await Promise.all([listUserSavedRoutes(userId), listUserFavouriteStops(userId)]);
+  return { savedRoutes, favouriteStops };
+}

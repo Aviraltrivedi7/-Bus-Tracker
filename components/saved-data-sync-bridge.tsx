@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { AppState } from "react-native";
 
 import { useAuth } from "@/hooks/use-auth";
 import { useTransitStore } from "@/lib/transit-store";
@@ -26,18 +27,23 @@ export function SavedDataSyncBridge() {
     replaceSyncedSavedData,
     clearSavedDataSyncOperation,
     savedDataSyncRequestRevision,
+    savedDataAutoSyncRevision,
     setSavedDataSyncStatus,
+    setSavedDataSyncFeedback,
     recordSavedDataSync,
+    requestBackgroundSavedDataSync,
   } = useTransitStore();
   const mergedUserId = useRef<number | null>(null);
   const completedSyncKey = useRef<string | null>(null);
+  const completedManualRequest = useRef(0);
+  const appState = useRef(AppState.currentState);
   const mergeLocal = trpc.savedData.mergeLocal.useMutation();
   const saveRoute = trpc.savedRoutes.save.useMutation();
   const removeRoute = trpc.savedRoutes.remove.useMutation();
   const upsertFavourite = trpc.favouriteStops.upsert.useMutation();
   const removeFavourite = trpc.favouriteStops.remove.useMutation();
 
-  const sync = useCallback(async () => {
+  const sync = useCallback(async (manual: boolean) => {
     if (!isReady || !isAuthenticated || !user) return;
 
     try {
@@ -82,20 +88,32 @@ export function SavedDataSyncBridge() {
       }
       recordSavedDataSync(new Date().toISOString());
       setSavedDataSyncStatus("idle");
+      if (manual) setSavedDataSyncFeedback({ kind: "success", message: "Saved routes and favourite stops are up to date." });
     } catch (error) {
       // Keep the local outbox intact for the next foreground/session retry.
       if (isUnauthorized(error)) mergedUserId.current = null;
       setSavedDataSyncStatus(isUnauthorized(error) ? "idle" : "error");
+      if (manual) setSavedDataSyncFeedback({ kind: "error", message: isUnauthorized(error) ? "Please sign in again before syncing." : "Sync could not finish. Your changes remain safely on this device." });
     }
-  }, [alertRadiusMeters, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isReady, mergeLocal, recordSavedDataSync, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, setSavedDataSyncStatus, upsertFavourite, user]);
+  }, [alertRadiusMeters, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isReady, mergeLocal, recordSavedDataSync, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, setSavedDataSyncFeedback, setSavedDataSyncStatus, upsertFavourite, user]);
 
   useEffect(() => {
     if (!isReady || !isAuthenticated || !user) return;
-    const syncKey = `${user.id}:${savedDataSyncRequestRevision}:${savedDataSyncOutbox.map((operation) => operation.key).join("|")}`;
+    const manual = savedDataSyncRequestRevision > completedManualRequest.current;
+    const syncKey = `${user.id}:${savedDataSyncRequestRevision}:${savedDataAutoSyncRevision}:${savedDataSyncOutbox.map((operation) => operation.key).join("|")}`;
     if (completedSyncKey.current === syncKey) return;
     completedSyncKey.current = syncKey;
-    void sync();
-  }, [isAuthenticated, isReady, savedDataSyncOutbox, savedDataSyncRequestRevision, sync, user]);
+    if (manual) completedManualRequest.current = savedDataSyncRequestRevision;
+    void sync(manual);
+  }, [isAuthenticated, isReady, savedDataAutoSyncRevision, savedDataSyncOutbox, savedDataSyncRequestRevision, sync, user]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (appState.current !== "active" && nextState === "active") requestBackgroundSavedDataSync();
+      appState.current = nextState;
+    });
+    return () => subscription.remove();
+  }, [requestBackgroundSavedDataSync]);
 
   return null;
 }

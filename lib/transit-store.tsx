@@ -30,6 +30,10 @@ type TransitStore = TransitPreferences & {
   setSavedDataSyncStatus: (status: "idle" | "syncing" | "error") => void;
   recordSavedDataSync: (timestamp: string) => void;
   savedDataSyncRequestRevision: number;
+  savedDataAutoSyncRevision: number;
+  savedDataSyncFeedback: { kind: "success" | "error"; message: string } | null;
+  requestBackgroundSavedDataSync: () => void;
+  setSavedDataSyncFeedback: (feedback: { kind: "success" | "error"; message: string } | null) => void;
 };
 
 const STORAGE_KEY = "bus-tracker-pro-preferences-v1";
@@ -44,6 +48,8 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
   const [remoteRegistrationRevision, setRemoteRegistrationRevision] = useState(0);
   const [savedDataSyncStatus, setSavedDataSyncStatus] = useState<"idle" | "syncing" | "error">("idle");
   const [savedDataSyncRequestRevision, setSavedDataSyncRequestRevision] = useState(0);
+  const [savedDataAutoSyncRevision, setSavedDataAutoSyncRevision] = useState(0);
+  const [savedDataSyncFeedback, setSavedDataSyncFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -81,6 +87,8 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     remoteRegistrationRevision,
     savedDataSyncStatus,
     savedDataSyncRequestRevision,
+    savedDataAutoSyncRevision,
+    savedDataSyncFeedback,
     toggleSavedRoute: (routeId) => updatePreferences((current) => {
       const isRemoving = current.savedRoutes.includes(routeId);
       const next = { ...current, savedRoutes: toggleId(current.savedRoutes, routeId) };
@@ -108,9 +116,11 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     }),
     clearSavedDataSyncOperation: (key) => updatePreferences((current) => ({ ...current, savedDataSyncOutbox: current.savedDataSyncOutbox.filter((item) => item.key !== key) })),
     requestSavedDataSync: () => setSavedDataSyncRequestRevision((revision) => revision + 1),
+    requestBackgroundSavedDataSync: () => setSavedDataAutoSyncRevision((revision) => revision + 1),
     setSavedDataSyncStatus,
+    setSavedDataSyncFeedback,
     recordSavedDataSync: (timestamp) => updatePreferences((current) => ({ ...current, lastSavedDataSyncedAt: timestamp })),
-  }), [isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, savedDataSyncRequestRevision, savedDataSyncStatus, updatePreferences]);
+  }), [isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, savedDataAutoSyncRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, updatePreferences]);
 
   return <TransitStoreContext.Provider value={value}>{children}</TransitStoreContext.Provider>;
 }

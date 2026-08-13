@@ -86,3 +86,5 @@
 - [x] Add a manual Sync Now action with active-sync feedback and a persisted last-synced timestamp in Settings.
 - [ ] Validate the uploaded Firebase Android configuration and connect it to the Android build configuration without publishing.
 - [ ] Confirm that the uploaded `google-services.json` is available at the project root and matches the Android package before generating a physical test build.
+- [x] Add a clear success or error toast after a user-triggered manual synchronization attempt.
+- [x] Trigger a silent saved-data reconciliation when an authenticated user opens or returns to the app.

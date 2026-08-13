@@ -30,6 +30,7 @@ export function SavedDataSyncBridge() {
     clearSavedDataSyncOperation,
     savedDataSyncRequestRevision,
     savedDataAutoSyncRevision,
+    savedDataCacheRevision,
     setSavedDataSyncStatus,
     setSavedDataSyncFeedback,
     setSavedDataAutoRetry,
@@ -121,6 +122,13 @@ export function SavedDataSyncBridge() {
       if (!manual && !isUnauthorized(error)) scheduleAutoRetry();
     }
   }, [alertRadiusMeters, clearAutoRetry, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isInternetReachable, isReady, mergeLocal, recordSavedDataSync, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, scheduleAutoRetry, setSavedDataSyncFeedback, setSavedDataSyncStatus, upsertFavourite, user]);
+
+  useEffect(() => {
+    mergedUserId.current = null;
+    completedSyncKey.current = null;
+    autoRetryCount.current = 0;
+    clearAutoRetry();
+  }, [clearAutoRetry, savedDataCacheRevision]);
 
   useEffect(() => {
     if (!isReady || !isAuthenticated || !user || !isInternetReachable) return;

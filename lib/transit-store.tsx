@@ -36,6 +36,8 @@ type TransitStore = TransitPreferences & {
   requestBackgroundSavedDataSync: () => void;
   setSavedDataSyncFeedback: (feedback: { kind: "success" | "error"; message: string } | null) => void;
   setSavedDataAutoRetry: (retry: { attempt: number; total: number } | null) => void;
+  savedDataCacheRevision: number;
+  clearLocalCache: () => Promise<void>;
 };
 
 const STORAGE_KEY = "bus-tracker-pro-preferences-v1";
@@ -53,6 +55,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
   const [savedDataAutoSyncRevision, setSavedDataAutoSyncRevision] = useState(0);
   const [savedDataSyncFeedback, setSavedDataSyncFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [savedDataAutoRetry, setSavedDataAutoRetry] = useState<{ attempt: number; total: number } | null>(null);
+  const [savedDataCacheRevision, setSavedDataCacheRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -82,6 +85,21 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     savedDataSyncOutbox: [...current.savedDataSyncOutbox.filter((item) => item.key !== operation.key), operation],
   }), []);
 
+  const clearLocalCache = useCallback(async () => {
+    try {
+      await AsyncStorage.removeItem(STORAGE_KEY);
+    } finally {
+      setPreferences(defaultTransitPreferences);
+      setLastRefreshed(new Date().toISOString());
+      setRemoteRegistrationStatus("idle");
+      setSavedDataSyncStatus("idle");
+      setSavedDataAutoRetry(null);
+      setSavedDataSyncFeedback({ kind: "success", message: "Local cache cleared. Synced account data can be restored on the next connection." });
+      setSavedDataCacheRevision((revision) => revision + 1);
+      setSavedDataAutoSyncRevision((revision) => revision + 1);
+    }
+  }, []);
+
   const value = useMemo<TransitStore>(() => ({
     ...preferences,
     isReady,
@@ -93,6 +111,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     savedDataAutoSyncRevision,
     savedDataSyncFeedback,
     savedDataAutoRetry,
+    savedDataCacheRevision,
     toggleSavedRoute: (routeId) => updatePreferences((current) => {
       const isRemoving = current.savedRoutes.includes(routeId);
       const next = { ...current, savedRoutes: toggleId(current.savedRoutes, routeId), savedRoutesCacheUpdatedAt: new Date().toISOString() };
@@ -124,8 +143,9 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     setSavedDataSyncStatus,
     setSavedDataSyncFeedback,
     setSavedDataAutoRetry,
+    clearLocalCache,
     recordSavedDataSync: (timestamp) => updatePreferences((current) => ({ ...current, lastSavedDataSyncedAt: timestamp })),
-  }), [isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, savedDataAutoRetry, savedDataAutoSyncRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, updatePreferences]);
+  }), [clearLocalCache, isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, savedDataAutoRetry, savedDataAutoSyncRevision, savedDataCacheRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, updatePreferences]);
 
   return <TransitStoreContext.Provider value={value}>{children}</TransitStoreContext.Provider>;
 }

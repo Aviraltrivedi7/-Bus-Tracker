@@ -92,3 +92,5 @@
 - [x] Add an offline indicator that disables manual synchronization and explains the connection requirement.
 - [x] Display active background saved-data retry progress in Account Sync.
 - [x] Add explicit saved-route local-cache metadata and offline-editable fallback behavior.
+- [x] Add a visible unsynced-change badge to the Saved routes experience.
+- [x] Add a confirmation-protected Clear Local Cache control that preserves user safety and communicates its scope.

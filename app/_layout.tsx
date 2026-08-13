@@ -22,6 +22,7 @@ import { TransitStoreProvider } from "@/lib/transit-store";
 import { FavouriteStopAlertWatcher } from "@/components/favourite-stop-alert-watcher";
 import { SavedDataSyncBridge } from "@/components/saved-data-sync-bridge";
 import { SavedDataSyncToast } from "@/components/saved-data-sync-toast";
+import { SavedRouteConflictPrompt } from "@/components/saved-route-conflict-prompt";
 
 const DEFAULT_WEB_INSETS: EdgeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 const DEFAULT_WEB_FRAME: Rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -90,6 +91,7 @@ export default function RootLayout() {
             <FavouriteStopAlertWatcher />
             <SavedDataSyncBridge />
             <SavedDataSyncToast />
+            <SavedRouteConflictPrompt />
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="route/[id]" />

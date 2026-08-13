@@ -94,3 +94,5 @@
 - [x] Add explicit saved-route local-cache metadata and offline-editable fallback behavior.
 - [x] Add a visible unsynced-change badge to the Saved routes experience.
 - [x] Add a confirmation-protected Clear Local Cache control that preserves user safety and communicates its scope.
+- [x] Add pull-to-refresh manual synchronization to the Saved routes list with connection-aware feedback.
+- [x] Detect local-versus-server saved-route conflicts and present an explicit user choice before resolving them.

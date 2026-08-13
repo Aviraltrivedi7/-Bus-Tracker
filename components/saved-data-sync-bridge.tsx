@@ -31,9 +31,13 @@ export function SavedDataSyncBridge() {
     savedDataSyncRequestRevision,
     savedDataAutoSyncRevision,
     savedDataCacheRevision,
+    lastSavedDataSyncedAt,
+    lastSyncedSavedRoutes,
     setSavedDataSyncStatus,
     setSavedDataSyncFeedback,
     setSavedDataAutoRetry,
+    presentSavedRouteConflict,
+    recordSyncedSavedRoutes,
     recordSavedDataSync,
     requestBackgroundSavedDataSync,
   } = useTransitStore();
@@ -48,6 +52,7 @@ export function SavedDataSyncBridge() {
   const removeRoute = trpc.savedRoutes.remove.useMutation();
   const upsertFavourite = trpc.favouriteStops.upsert.useMutation();
   const removeFavourite = trpc.favouriteStops.remove.useMutation();
+  const savedRoutesQuery = trpc.savedRoutes.list.useQuery(undefined, { enabled: false, retry: false });
 
   const clearAutoRetry = useCallback(() => {
     if (autoRetryTimer.current) clearTimeout(autoRetryTimer.current);
@@ -71,6 +76,20 @@ export function SavedDataSyncBridge() {
 
     try {
       setSavedDataSyncStatus("syncing");
+      const serverRouteResult = await savedRoutesQuery.refetch();
+      const serverRouteIds = new Set((serverRouteResult.data ?? []).map((route) => route.routeId));
+      const pendingRouteOperation = savedDataSyncOutbox.find((operation) => {
+        if (operation.resource !== "savedRoute") return false;
+        const localHasRoute = operation.action === "save";
+        const baselineHadRoute = lastSyncedSavedRoutes.includes(operation.routeId);
+        const serverHasRoute = serverRouteIds.has(operation.routeId);
+        return Boolean(lastSavedDataSyncedAt) && serverHasRoute !== baselineHadRoute && localHasRoute !== serverHasRoute;
+      });
+      if (pendingRouteOperation?.resource === "savedRoute") {
+        presentSavedRouteConflict({ routeId: pendingRouteOperation.routeId, serverHasRoute: serverRouteIds.has(pendingRouteOperation.routeId) });
+        setSavedDataSyncStatus("idle");
+        return;
+      }
       if (mergedUserId.current !== user.id) {
         const result = await mergeLocal.mutateAsync({
           routeIds: savedRoutes,
@@ -81,8 +100,9 @@ export function SavedDataSyncBridge() {
             alertEnabled: true,
           })),
         });
+        const syncedRouteIds = result.savedRoutes.map((route) => route.routeId);
         replaceSyncedSavedData({
-          savedRoutes: result.savedRoutes.map((route) => route.routeId),
+          savedRoutes: syncedRouteIds,
           favouriteStops: result.favouriteStops.map((stop) => ({
             stopId: stop.stopId,
             nickname: stop.nickname,
@@ -90,6 +110,7 @@ export function SavedDataSyncBridge() {
             alertEnabled: stop.alertEnabled,
           })),
         });
+        recordSyncedSavedRoutes(syncedRouteIds);
         mergedUserId.current = user.id;
       }
 
@@ -109,6 +130,8 @@ export function SavedDataSyncBridge() {
         }
         clearSavedDataSyncOperation(operation.key);
       }
+      const locallyRemovedRouteIds = new Set(savedDataSyncOutbox.filter((operation): operation is Extract<typeof operation, { resource: "savedRoute" }> => operation.resource === "savedRoute" && operation.action === "remove").map((operation) => operation.routeId));
+      recordSyncedSavedRoutes([...new Set([...Array.from(serverRouteIds).filter((routeId) => !locallyRemovedRouteIds.has(routeId)), ...savedRoutes])]);
       recordSavedDataSync(new Date().toISOString());
       setSavedDataSyncStatus("idle");
       autoRetryCount.current = 0;
@@ -121,7 +144,7 @@ export function SavedDataSyncBridge() {
       if (manual) setSavedDataSyncFeedback({ kind: "error", message: isUnauthorized(error) ? "Please sign in again before syncing." : "Sync could not finish. Your changes remain safely on this device." });
       if (!manual && !isUnauthorized(error)) scheduleAutoRetry();
     }
-  }, [alertRadiusMeters, clearAutoRetry, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isInternetReachable, isReady, mergeLocal, recordSavedDataSync, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, scheduleAutoRetry, setSavedDataSyncFeedback, setSavedDataSyncStatus, upsertFavourite, user]);
+  }, [alertRadiusMeters, clearAutoRetry, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isInternetReachable, isReady, lastSavedDataSyncedAt, lastSyncedSavedRoutes, mergeLocal, presentSavedRouteConflict, recordSavedDataSync, recordSyncedSavedRoutes, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, savedRoutesQuery, scheduleAutoRetry, setSavedDataSyncFeedback, setSavedDataSyncStatus, upsertFavourite, user]);
 
   useEffect(() => {
     mergedUserId.current = null;

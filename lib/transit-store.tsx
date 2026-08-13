@@ -38,6 +38,10 @@ type TransitStore = TransitPreferences & {
   setSavedDataAutoRetry: (retry: { attempt: number; total: number } | null) => void;
   savedDataCacheRevision: number;
   clearLocalCache: () => Promise<void>;
+  savedRouteConflict: { routeId: string; serverHasRoute: boolean } | null;
+  presentSavedRouteConflict: (conflict: { routeId: string; serverHasRoute: boolean }) => void;
+  resolveSavedRouteConflict: (choice: "local" | "server") => void;
+  recordSyncedSavedRoutes: (routeIds: string[]) => void;
 };
 
 const STORAGE_KEY = "bus-tracker-pro-preferences-v1";
@@ -56,6 +60,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
   const [savedDataSyncFeedback, setSavedDataSyncFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [savedDataAutoRetry, setSavedDataAutoRetry] = useState<{ attempt: number; total: number } | null>(null);
   const [savedDataCacheRevision, setSavedDataCacheRevision] = useState(0);
+  const [savedRouteConflict, setSavedRouteConflict] = useState<{ routeId: string; serverHasRoute: boolean } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -112,6 +117,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     savedDataSyncFeedback,
     savedDataAutoRetry,
     savedDataCacheRevision,
+    savedRouteConflict,
     toggleSavedRoute: (routeId) => updatePreferences((current) => {
       const isRemoving = current.savedRoutes.includes(routeId);
       const next = { ...current, savedRoutes: toggleId(current.savedRoutes, routeId), savedRoutesCacheUpdatedAt: new Date().toISOString() };
@@ -132,10 +138,11 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     refreshSnapshot: () => setLastRefreshed(new Date().toISOString()),
     replaceSyncedSavedData: (input) => updatePreferences((current) => {
       const favouriteStops = [...new Set([...current.favoriteStops, ...input.favouriteStops.filter((stop) => stop.alertEnabled).map((stop) => stop.stopId)])];
+      const locallyRemovedRouteIds = new Set(current.savedDataSyncOutbox.filter((operation): operation is Extract<typeof operation, { resource: "savedRoute" }> => operation.resource === "savedRoute" && operation.action === "remove").map((operation) => operation.routeId));
       const favoriteStopRadii = { ...current.favoriteStopRadii };
       const favoriteStopNicknames = { ...current.favoriteStopNicknames };
       input.favouriteStops.forEach((stop) => { favoriteStopRadii[stop.stopId] = stop.alertRadiusMeters === 500 ? 500 : 1000; if (stop.nickname) favoriteStopNicknames[stop.stopId] = stop.nickname; });
-      return { ...current, savedRoutes: [...new Set([...current.savedRoutes, ...input.savedRoutes])], savedRoutesCacheUpdatedAt: new Date().toISOString(), favoriteStops: favouriteStops, favoriteStopRadii, favoriteStopNicknames };
+      return { ...current, savedRoutes: [...new Set([...current.savedRoutes, ...input.savedRoutes.filter((routeId) => !locallyRemovedRouteIds.has(routeId))])], savedRoutesCacheUpdatedAt: new Date().toISOString(), favoriteStops: favouriteStops, favoriteStopRadii, favoriteStopNicknames };
     }),
     clearSavedDataSyncOperation: (key) => updatePreferences((current) => ({ ...current, savedDataSyncOutbox: current.savedDataSyncOutbox.filter((item) => item.key !== key) })),
     requestSavedDataSync: () => setSavedDataSyncRequestRevision((revision) => revision + 1),
@@ -144,8 +151,21 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     setSavedDataSyncFeedback,
     setSavedDataAutoRetry,
     clearLocalCache,
+    presentSavedRouteConflict: setSavedRouteConflict,
+    resolveSavedRouteConflict: (choice) => {
+      if (!savedRouteConflict) return;
+      const { routeId, serverHasRoute } = savedRouteConflict;
+      updatePreferences((current) => {
+        const lastSyncedSavedRoutes = serverHasRoute ? [...new Set([...current.lastSyncedSavedRoutes, routeId])] : current.lastSyncedSavedRoutes.filter((id) => id !== routeId);
+        if (choice === "local") return { ...current, lastSyncedSavedRoutes };
+        return { ...current, savedRoutes: serverHasRoute ? [...new Set([...current.savedRoutes, routeId])] : current.savedRoutes.filter((id) => id !== routeId), savedDataSyncOutbox: current.savedDataSyncOutbox.filter((operation) => operation.key !== `savedRoute:${routeId}`), lastSyncedSavedRoutes, savedRoutesCacheUpdatedAt: new Date().toISOString() };
+      });
+      setSavedRouteConflict(null);
+      setSavedDataAutoSyncRevision((revision) => revision + 1);
+    },
+    recordSyncedSavedRoutes: (routeIds) => updatePreferences((current) => ({ ...current, lastSyncedSavedRoutes: [...new Set(routeIds)] })),
     recordSavedDataSync: (timestamp) => updatePreferences((current) => ({ ...current, lastSavedDataSyncedAt: timestamp })),
-  }), [clearLocalCache, isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, savedDataAutoRetry, savedDataAutoSyncRevision, savedDataCacheRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, updatePreferences]);
+  }), [clearLocalCache, isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, savedDataAutoRetry, savedDataAutoSyncRevision, savedDataCacheRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, savedRouteConflict, updatePreferences]);
 
   return <TransitStoreContext.Provider value={value}>{children}</TransitStoreContext.Provider>;
 }

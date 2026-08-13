@@ -33,4 +33,7 @@ describe("favourite stop preferences", () => {
   it("preserves saved-route cache freshness for offline route editing", () => {
     expect(mergeTransitPreferences({ savedRoutes: ["ke1"], savedRoutesCacheUpdatedAt: "2026-08-13T10:20:00.000Z" }).savedRoutesCacheUpdatedAt).toBe("2026-08-13T10:20:00.000Z");
   });
+  it("persists the saved-route baseline used for future conflict checks", () => {
+    expect(mergeTransitPreferences({ lastSyncedSavedRoutes: ["ke1", "ke2"] }).lastSyncedSavedRoutes).toEqual(["ke1", "ke2"]);
+  });
 });

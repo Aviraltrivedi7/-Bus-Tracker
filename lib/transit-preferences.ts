@@ -16,6 +16,7 @@ export type TransitPreferences = {
   inAppAlertsEnabled: boolean;
   savedDataSyncOutbox: SavedDataSyncOperation[];
   lastSavedDataSyncedAt: string | null;
+  savedRoutesCacheUpdatedAt: string | null;
 };
 
 export const defaultTransitPreferences: TransitPreferences = {
@@ -32,6 +33,7 @@ export const defaultTransitPreferences: TransitPreferences = {
   inAppAlertsEnabled: true,
   savedDataSyncOutbox: [],
   lastSavedDataSyncedAt: null,
+  savedRoutesCacheUpdatedAt: null,
 };
 
 export function toggleId(items: string[], value: string) {

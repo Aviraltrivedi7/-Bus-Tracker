@@ -90,3 +90,5 @@
 - [x] Trigger a silent saved-data reconciliation when an authenticated user opens or returns to the app.
 - [x] Add bounded, network-aware retries for failed silent auto-sync attempts.
 - [x] Add an offline indicator that disables manual synchronization and explains the connection requirement.
+- [x] Display active background saved-data retry progress in Account Sync.
+- [x] Add explicit saved-route local-cache metadata and offline-editable fallback behavior.

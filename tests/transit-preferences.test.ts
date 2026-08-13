@@ -30,4 +30,7 @@ describe("favourite stop preferences", () => {
   it("persists the last successful server synchronization time", () => {
     expect(mergeTransitPreferences({ lastSavedDataSyncedAt: "2026-08-13T10:00:00.000Z" }).lastSavedDataSyncedAt).toBe("2026-08-13T10:00:00.000Z");
   });
+  it("preserves saved-route cache freshness for offline route editing", () => {
+    expect(mergeTransitPreferences({ savedRoutes: ["ke1"], savedRoutesCacheUpdatedAt: "2026-08-13T10:20:00.000Z" }).savedRoutesCacheUpdatedAt).toBe("2026-08-13T10:20:00.000Z");
+  });
 });

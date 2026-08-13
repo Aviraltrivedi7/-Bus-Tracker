@@ -32,6 +32,7 @@ export function SavedDataSyncBridge() {
     savedDataAutoSyncRevision,
     setSavedDataSyncStatus,
     setSavedDataSyncFeedback,
+    setSavedDataAutoRetry,
     recordSavedDataSync,
     requestBackgroundSavedDataSync,
   } = useTransitStore();
@@ -50,17 +51,19 @@ export function SavedDataSyncBridge() {
   const clearAutoRetry = useCallback(() => {
     if (autoRetryTimer.current) clearTimeout(autoRetryTimer.current);
     autoRetryTimer.current = null;
-  }, []);
+    setSavedDataAutoRetry(null);
+  }, [setSavedDataAutoRetry]);
 
   const scheduleAutoRetry = useCallback(() => {
     if (!isInternetReachable || autoRetryCount.current >= 3 || autoRetryTimer.current) return;
     const retryDelay = [5_000, 15_000, 45_000][autoRetryCount.current];
     autoRetryCount.current += 1;
+    setSavedDataAutoRetry({ attempt: autoRetryCount.current, total: 3 });
     autoRetryTimer.current = setTimeout(() => {
       autoRetryTimer.current = null;
       requestBackgroundSavedDataSync();
     }, retryDelay);
-  }, [isInternetReachable, requestBackgroundSavedDataSync]);
+  }, [isInternetReachable, requestBackgroundSavedDataSync, setSavedDataAutoRetry]);
 
   const sync = useCallback(async (manual: boolean) => {
     if (!isReady || !isAuthenticated || !user || !isInternetReachable) return;

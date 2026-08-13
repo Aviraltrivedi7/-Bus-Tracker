@@ -32,8 +32,10 @@ type TransitStore = TransitPreferences & {
   savedDataSyncRequestRevision: number;
   savedDataAutoSyncRevision: number;
   savedDataSyncFeedback: { kind: "success" | "error"; message: string } | null;
+  savedDataAutoRetry: { attempt: number; total: number } | null;
   requestBackgroundSavedDataSync: () => void;
   setSavedDataSyncFeedback: (feedback: { kind: "success" | "error"; message: string } | null) => void;
+  setSavedDataAutoRetry: (retry: { attempt: number; total: number } | null) => void;
 };
 
 const STORAGE_KEY = "bus-tracker-pro-preferences-v1";
@@ -50,6 +52,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
   const [savedDataSyncRequestRevision, setSavedDataSyncRequestRevision] = useState(0);
   const [savedDataAutoSyncRevision, setSavedDataAutoSyncRevision] = useState(0);
   const [savedDataSyncFeedback, setSavedDataSyncFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
+  const [savedDataAutoRetry, setSavedDataAutoRetry] = useState<{ attempt: number; total: number } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -89,9 +92,10 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     savedDataSyncRequestRevision,
     savedDataAutoSyncRevision,
     savedDataSyncFeedback,
+    savedDataAutoRetry,
     toggleSavedRoute: (routeId) => updatePreferences((current) => {
       const isRemoving = current.savedRoutes.includes(routeId);
-      const next = { ...current, savedRoutes: toggleId(current.savedRoutes, routeId) };
+      const next = { ...current, savedRoutes: toggleId(current.savedRoutes, routeId), savedRoutesCacheUpdatedAt: new Date().toISOString() };
       return queueSavedDataOperation(next, { key: `savedRoute:${routeId}`, resource: "savedRoute", action: isRemoving ? "remove" : "save", routeId });
     }),
     toggleRouteAlert: (routeId) => updatePreferences((current) => ({ ...current, alertedRoutes: toggleId(current.alertedRoutes, routeId) })),
@@ -112,15 +116,16 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
       const favoriteStopRadii = { ...current.favoriteStopRadii };
       const favoriteStopNicknames = { ...current.favoriteStopNicknames };
       input.favouriteStops.forEach((stop) => { favoriteStopRadii[stop.stopId] = stop.alertRadiusMeters === 500 ? 500 : 1000; if (stop.nickname) favoriteStopNicknames[stop.stopId] = stop.nickname; });
-      return { ...current, savedRoutes: [...new Set([...current.savedRoutes, ...input.savedRoutes])], favoriteStops: favouriteStops, favoriteStopRadii, favoriteStopNicknames };
+      return { ...current, savedRoutes: [...new Set([...current.savedRoutes, ...input.savedRoutes])], savedRoutesCacheUpdatedAt: new Date().toISOString(), favoriteStops: favouriteStops, favoriteStopRadii, favoriteStopNicknames };
     }),
     clearSavedDataSyncOperation: (key) => updatePreferences((current) => ({ ...current, savedDataSyncOutbox: current.savedDataSyncOutbox.filter((item) => item.key !== key) })),
     requestSavedDataSync: () => setSavedDataSyncRequestRevision((revision) => revision + 1),
     requestBackgroundSavedDataSync: () => setSavedDataAutoSyncRevision((revision) => revision + 1),
     setSavedDataSyncStatus,
     setSavedDataSyncFeedback,
+    setSavedDataAutoRetry,
     recordSavedDataSync: (timestamp) => updatePreferences((current) => ({ ...current, lastSavedDataSyncedAt: timestamp })),
-  }), [isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, savedDataAutoSyncRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, updatePreferences]);
+  }), [isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, savedDataAutoRetry, savedDataAutoSyncRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, updatePreferences]);
 
   return <TransitStoreContext.Provider value={value}>{children}</TransitStoreContext.Provider>;
 }

@@ -39,8 +39,10 @@ type TransitStore = TransitPreferences & {
   savedDataCacheRevision: number;
   clearLocalCache: () => Promise<void>;
   savedRouteConflict: { routeId: string; serverHasRoute: boolean } | null;
+  routeConflictBatchChoice: "local" | "server" | null;
   presentSavedRouteConflict: (conflict: { routeId: string; serverHasRoute: boolean }) => void;
-  resolveSavedRouteConflict: (choice: "local" | "server") => void;
+  resolveSavedRouteConflict: (choice: "local" | "server", applyToAll?: boolean) => void;
+  clearRouteConflictBatchChoice: () => void;
   recordSyncedSavedRoutes: (routeIds: string[]) => void;
   appendSyncHistory: (entry: Omit<SyncHistoryEntry, "id" | "at">) => void;
 };
@@ -62,6 +64,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
   const [savedDataAutoRetry, setSavedDataAutoRetry] = useState<{ attempt: number; total: number } | null>(null);
   const [savedDataCacheRevision, setSavedDataCacheRevision] = useState(0);
   const [savedRouteConflict, setSavedRouteConflict] = useState<{ routeId: string; serverHasRoute: boolean } | null>(null);
+  const [routeConflictBatchChoice, setRouteConflictBatchChoice] = useState<"local" | "server" | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -100,6 +103,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
       setRemoteRegistrationStatus("idle");
       setSavedDataSyncStatus("idle");
       setSavedDataAutoRetry(null);
+      setRouteConflictBatchChoice(null);
       setSavedDataSyncFeedback({ kind: "success", message: "Local cache cleared. Synced account data can be restored on the next connection." });
       setSavedDataCacheRevision((revision) => revision + 1);
       setSavedDataAutoSyncRevision((revision) => revision + 1);
@@ -119,6 +123,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     savedDataAutoRetry,
     savedDataCacheRevision,
     savedRouteConflict,
+    routeConflictBatchChoice,
     toggleSavedRoute: (routeId) => updatePreferences((current) => {
       const isRemoving = current.savedRoutes.includes(routeId);
       const next = { ...current, savedRoutes: toggleId(current.savedRoutes, routeId), savedRoutesCacheUpdatedAt: new Date().toISOString() };
@@ -153,8 +158,9 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     setSavedDataAutoRetry,
     clearLocalCache,
     presentSavedRouteConflict: setSavedRouteConflict,
-    resolveSavedRouteConflict: (choice) => {
+    resolveSavedRouteConflict: (choice, applyToAll = false) => {
       if (!savedRouteConflict) return;
+      if (applyToAll) setRouteConflictBatchChoice(choice);
       const { routeId, serverHasRoute } = savedRouteConflict;
       updatePreferences((current) => {
         const lastSyncedSavedRoutes = serverHasRoute ? [...new Set([...current.lastSyncedSavedRoutes, routeId])] : current.lastSyncedSavedRoutes.filter((id) => id !== routeId);
@@ -162,7 +168,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
         return { ...current, savedRoutes: serverHasRoute ? [...new Set([...current.savedRoutes, routeId])] : current.savedRoutes.filter((id) => id !== routeId), savedDataSyncOutbox: current.savedDataSyncOutbox.filter((operation) => operation.key !== `savedRoute:${routeId}`), lastSyncedSavedRoutes, savedRoutesCacheUpdatedAt: new Date().toISOString() };
       });
       const routeLabel = `Route ${routeId.toUpperCase()}`;
-      const detail = choice === "local" ? "Kept this device’s pending saved-route choice." : "Applied the saved-route choice already present on the server.";
+      const detail = `${choice === "local" ? "Kept this device’s pending saved-route choice." : "Applied the saved-route choice already present on the server."}${applyToAll ? " This choice will be applied to remaining route conflicts in this sync session." : ""}`;
       updatePreferences((current) => {
         const record: SyncHistoryEntry = { id: `${Date.now()}-conflict-${routeId}`, at: new Date().toISOString(), kind: "conflict", title: `${routeLabel} conflict resolved`, detail };
         return { ...current, syncHistory: [record, ...current.syncHistory].slice(0, 20) };
@@ -170,13 +176,14 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
       setSavedRouteConflict(null);
       setSavedDataAutoSyncRevision((revision) => revision + 1);
     },
+    clearRouteConflictBatchChoice: () => setRouteConflictBatchChoice(null),
     recordSyncedSavedRoutes: (routeIds) => updatePreferences((current) => ({ ...current, lastSyncedSavedRoutes: [...new Set(routeIds)] })),
     appendSyncHistory: (entry) => updatePreferences((current) => {
       const record: SyncHistoryEntry = { id: `${Date.now()}-${entry.kind}`, at: new Date().toISOString(), ...entry };
       return { ...current, syncHistory: [record, ...current.syncHistory].slice(0, 20) };
     }),
     recordSavedDataSync: (timestamp) => updatePreferences((current) => ({ ...current, lastSavedDataSyncedAt: timestamp })),
-  }), [clearLocalCache, isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, savedDataAutoRetry, savedDataAutoSyncRevision, savedDataCacheRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, savedRouteConflict, updatePreferences]);
+  }), [clearLocalCache, isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, routeConflictBatchChoice, savedDataAutoRetry, savedDataAutoSyncRevision, savedDataCacheRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, savedRouteConflict, updatePreferences]);
 
   return <TransitStoreContext.Provider value={value}>{children}</TransitStoreContext.Provider>;
 }

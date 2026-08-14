@@ -98,3 +98,5 @@
 - [x] Detect local-versus-server saved-route conflicts and present an explicit user choice before resolving them.
 - [x] Replace the basic route conflict alert with a side-by-side local-versus-server comparison sheet.
 - [x] Persist a bounded, user-readable history of sync outcomes, retries, and resolved route conflicts in Settings.
+- [x] Add an accessible Sync history filter for all entries, failed syncs, and resolved conflicts.
+- [x] Add an Apply to all pending conflicts control that batches an explicit route conflict decision safely.

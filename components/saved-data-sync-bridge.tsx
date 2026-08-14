@@ -39,6 +39,7 @@ export function SavedDataSyncBridge() {
     presentSavedRouteConflict,
     recordSyncedSavedRoutes,
     appendSyncHistory,
+    clearRouteConflictBatchChoice,
     recordSavedDataSync,
     requestBackgroundSavedDataSync,
   } = useTransitStore();
@@ -138,6 +139,7 @@ export function SavedDataSyncBridge() {
       setSavedDataSyncStatus("idle");
       autoRetryCount.current = 0;
       clearAutoRetry();
+      clearRouteConflictBatchChoice();
       appendSyncHistory({ kind: "success", title: manual ? "Manual sync completed" : "Background sync completed", detail: "Saved routes and favourite stops were reconciled successfully." });
       if (manual) setSavedDataSyncFeedback({ kind: "success", message: "Saved routes and favourite stops are up to date." });
     } catch (error) {
@@ -148,7 +150,7 @@ export function SavedDataSyncBridge() {
       if (manual) setSavedDataSyncFeedback({ kind: "error", message: isUnauthorized(error) ? "Please sign in again before syncing." : "Sync could not finish. Your changes remain safely on this device." });
       if (!manual && !isUnauthorized(error)) scheduleAutoRetry();
     }
-  }, [alertRadiusMeters, appendSyncHistory, clearAutoRetry, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isInternetReachable, isReady, lastSavedDataSyncedAt, lastSyncedSavedRoutes, mergeLocal, presentSavedRouteConflict, recordSavedDataSync, recordSyncedSavedRoutes, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, savedRoutesQuery, scheduleAutoRetry, setSavedDataSyncFeedback, setSavedDataSyncStatus, upsertFavourite, user]);
+  }, [alertRadiusMeters, appendSyncHistory, clearAutoRetry, clearRouteConflictBatchChoice, clearSavedDataSyncOperation, favoriteStopNicknames, favoriteStopRadii, favoriteStops, isAuthenticated, isInternetReachable, isReady, lastSavedDataSyncedAt, lastSyncedSavedRoutes, mergeLocal, presentSavedRouteConflict, recordSavedDataSync, recordSyncedSavedRoutes, removeFavourite, removeRoute, replaceSyncedSavedData, saveRoute, savedDataSyncOutbox, savedRoutes, savedRoutesQuery, scheduleAutoRetry, setSavedDataSyncFeedback, setSavedDataSyncStatus, upsertFavourite, user]);
 
   useEffect(() => {
     mergedUserId.current = null;

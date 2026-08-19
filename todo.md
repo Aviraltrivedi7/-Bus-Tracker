@@ -102,3 +102,7 @@
 - [x] Add an Apply to all pending conflicts control that batches an explicit route conflict decision safely.
 - [x] Diagnose the Expo Go opening failure using runtime logs, Expo configuration, and dependency compatibility checks.
 - [x] Apply and validate an Expo Go-compatible startup fix without regressing saved-data synchronization features.
+- [x] Audit and remove all demo, illustrative, simulated, and mock transit experiences from the user-facing app.
+- [x] Replace removed simulation with source-backed public GPS tracking where available and explicit unavailable states where operator data is absent.
+- [x] Validate that all remaining transit status, ETA, and fare claims are source-backed before saving the live-only checkpoint.
+- [x] Fix the remote-alert registration effect dependency loop that currently causes a maximum update depth runtime error.

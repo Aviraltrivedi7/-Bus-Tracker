@@ -13,7 +13,7 @@ function isUnauthorized(error: unknown) {
 /**
  * Keeps the existing device-local experience responsive, then reconciles only
  * authenticated user-owned saved data with the server. It intentionally does
- * not touch demo progress, live GPS snapshots, or notification permissions.
+ * not touch transit tracking snapshots or notification permissions.
  */
 export function SavedDataSyncBridge() {
   const { user, isAuthenticated } = useAuth();

@@ -1,5 +1,4 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import type { TransitRoute, Vehicle } from "@/lib/transit-data";
@@ -51,15 +50,6 @@ export function PrimaryButton({ label, icon, onPress, secondary = false, disable
   );
 }
 
-export function DemoNote({ children }: { children: ReactNode }) {
-  return (
-    <View style={styles.demoNote}>
-      <MaterialIcons name="info-outline" size={18} color="#376B9B" />
-      <Text style={styles.demoNoteText}>{children}</Text>
-    </View>
-  );
-}
-
 export function Amenity({ icon, label }: { icon: keyof typeof MaterialIcons.glyphMap; label: string }) {
   return (
     <View style={styles.amenity}>
@@ -93,8 +83,6 @@ const styles = StyleSheet.create({
   primaryButtonLabel: { color: "#FFFFFF", fontWeight: "800", fontSize: 15 },
   secondaryButtonLabel: { color: "#1479E8" },
   pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
-  demoNote: { flexDirection: "row", gap: 8, alignItems: "flex-start", borderRadius: 14, backgroundColor: "#EFF7FF", borderWidth: 1, borderColor: "#CDE5FF", padding: 12 },
-  demoNoteText: { flex: 1, color: "#376B9B", fontSize: 12, lineHeight: 17, fontWeight: "600" },
   amenity: { flexDirection: "row", gap: 5, alignItems: "center", borderRadius: 8, backgroundColor: "#F3F7FA", paddingHorizontal: 8, paddingVertical: 6 },
   amenityText: { color: "#52708D", fontSize: 12, fontWeight: "600" },
 });

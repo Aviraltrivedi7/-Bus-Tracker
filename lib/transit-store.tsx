@@ -65,6 +65,9 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
   const [savedDataCacheRevision, setSavedDataCacheRevision] = useState(0);
   const [savedRouteConflict, setSavedRouteConflict] = useState<{ routeId: string; serverHasRoute: boolean } | null>(null);
   const [routeConflictBatchChoice, setRouteConflictBatchChoice] = useState<"local" | "server" | null>(null);
+  const updateRemoteRegistrationStatus = useCallback((status: "idle" | "registering" | "registered" | "unavailable" | "error") => {
+    setRemoteRegistrationStatus((current) => current === status ? current : status);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -136,7 +139,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     setAlertRadiusMeters: (radius) => updatePreferences((current) => ({ ...current, alertRadiusMeters: radius })),
     setFavoriteStopRadius: (stopId, radius) => updatePreferences((current) => { const next = { ...current, favoriteStopRadii: { ...current.favoriteStopRadii, [stopId]: radius } }; return next.favoriteStops.includes(stopId) ? queueSavedDataOperation(next, { key: `favouriteStop:${stopId}`, resource: "favouriteStop", action: "upsert", stopId, nickname: next.favoriteStopNicknames[stopId] ?? null, alertRadiusMeters: radius, alertEnabled: true }) : next; }),
     setFavoriteStopNickname: (stopId, nickname) => updatePreferences((current) => { const favoriteStopNicknames = { ...current.favoriteStopNicknames }; const normalized = nickname.trim().slice(0, 36); if (normalized) favoriteStopNicknames[stopId] = normalized; else delete favoriteStopNicknames[stopId]; const next = { ...current, favoriteStopNicknames }; return next.favoriteStops.includes(stopId) ? queueSavedDataOperation(next, { key: `favouriteStop:${stopId}`, resource: "favouriteStop", action: "upsert", stopId, nickname: next.favoriteStopNicknames[stopId] ?? null, alertRadiusMeters: next.favoriteStopRadii[stopId] ?? next.alertRadiusMeters, alertEnabled: true }) : next; }),
-    setRemoteRegistrationStatus,
+    setRemoteRegistrationStatus: updateRemoteRegistrationStatus,
     refreshRemoteRegistration: () => setRemoteRegistrationRevision((revision) => revision + 1),
     recordRouteView: (routeId) => updatePreferences((current) => ({ ...current, viewedRoutes: rememberRoute(current.viewedRoutes, routeId) })),
     markAlertsRead: () => updatePreferences((current) => ({ ...current, alertsRead: true })),
@@ -183,7 +186,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
       return { ...current, syncHistory: [record, ...current.syncHistory].slice(0, 20) };
     }),
     recordSavedDataSync: (timestamp) => updatePreferences((current) => ({ ...current, lastSavedDataSyncedAt: timestamp })),
-  }), [clearLocalCache, isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, routeConflictBatchChoice, savedDataAutoRetry, savedDataAutoSyncRevision, savedDataCacheRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, savedRouteConflict, updatePreferences]);
+  }), [clearLocalCache, isReady, lastRefreshed, preferences, queueSavedDataOperation, remoteRegistrationRevision, remoteRegistrationStatus, routeConflictBatchChoice, savedDataAutoRetry, savedDataAutoSyncRevision, savedDataCacheRevision, savedDataSyncFeedback, savedDataSyncRequestRevision, savedDataSyncStatus, savedRouteConflict, updatePreferences, updateRemoteRegistrationStatus]);
 
   return <TransitStoreContext.Provider value={value}>{children}</TransitStoreContext.Provider>;
 }

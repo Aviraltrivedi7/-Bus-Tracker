@@ -106,3 +106,5 @@
 - [x] Replace removed simulation with source-backed public GPS tracking where available and explicit unavailable states where operator data is absent.
 - [x] Validate that all remaining transit status, ETA, and fare claims are source-backed before saving the live-only checkpoint.
 - [x] Fix the remote-alert registration effect dependency loop that currently causes a maximum update depth runtime error.
+- [x] Add a manual refresh control for fetching current public live GPS positions on the map screen.
+- [x] Add clear initial-loading and refresh-in-progress feedback while live GPS data is requested.

@@ -100,3 +100,5 @@
 - [x] Persist a bounded, user-readable history of sync outcomes, retries, and resolved route conflicts in Settings.
 - [x] Add an accessible Sync history filter for all entries, failed syncs, and resolved conflicts.
 - [x] Add an Apply to all pending conflicts control that batches an explicit route conflict decision safely.
+- [x] Diagnose the Expo Go opening failure using runtime logs, Expo configuration, and dependency compatibility checks.
+- [x] Apply and validate an Expo Go-compatible startup fix without regressing saved-data synchronization features.

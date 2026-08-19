@@ -1,9 +1,10 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import * as Location from "expo-location";
+import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 
-import { LiveMap } from "@/components/live-map";
+import { LiveMap, type LiveMapHandle } from "@/components/live-map";
 import { ScreenContainer } from "@/components/screen-container";
 import { PrimaryButton, RouteBadge } from "@/components/transit-ui";
 import { getRoute, PORTAL_ROUTE_CODES } from "@/lib/transit-data";
@@ -14,6 +15,10 @@ export default function LiveRouteScreen() {
   const route = getRoute(id);
   const routeCode = route?.portalCode as (typeof PORTAL_ROUTE_CODES)[number] | undefined;
   const [selectedBusNumber, setSelectedBusNumber] = useState<string | null>(null);
+  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [isCentering, setIsCentering] = useState(false);
+  const [locationMessage, setLocationMessage] = useState<string | null>(null);
+  const mapRef = useRef<LiveMapHandle>(null);
   const live = trpc.transit.live.useQuery(
     { routeCode: routeCode ?? "KE1" },
     { enabled: Boolean(routeCode), refetchInterval: 30_000, refetchOnWindowFocus: true },
@@ -26,6 +31,8 @@ export default function LiveRouteScreen() {
   const selectedBus = live.data?.vehicles.find((vehicle) => vehicle.busNumber === selectedBusNumber);
   const isInitialLoading = live.isLoading && !live.data;
   const isRefreshing = live.isRefetching || (live.isFetching && Boolean(live.data));
+  const gpsUpdatedAt = live.data ? new Date(live.data.fetchedAt) : null;
+  const gpsUpdatedLabel = gpsUpdatedAt ? gpsUpdatedAt.toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "Waiting for GPS";
   const statusText = isInitialLoading
     ? "Connecting to live portal…"
     : isRefreshing
@@ -35,6 +42,31 @@ export default function LiveRouteScreen() {
         : "Live data temporarily unavailable";
   const refreshLiveData = () => {
     void live.refetch();
+  };
+  const centerOnUser = async () => {
+    if (isCentering) return;
+    setIsCentering(true);
+    setLocationMessage(null);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== "granted") {
+        setLocationMessage("Location permission was not granted. Enable it in phone settings to center the map on you.");
+        return;
+      }
+      const locationServicesEnabled = await Location.hasServicesEnabledAsync();
+      if (!locationServicesEnabled) {
+        setLocationMessage("Turn on device location services, then try Center on Me again.");
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const nextLocation = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      setUserLocation(nextLocation);
+      mapRef.current?.animateToRegion({ ...nextLocation, latitudeDelta: 0.025, longitudeDelta: 0.025 });
+    } catch {
+      setLocationMessage("Current location could not be obtained. Move to an area with a clearer GPS signal and try again.");
+    } finally {
+      setIsCentering(false);
+    }
   };
   const shareSelectedBus = async () => {
     if (!selectedBus) return;
@@ -53,12 +85,13 @@ export default function LiveRouteScreen() {
         <View style={styles.hero}>
           <View style={styles.heroRow}><RouteBadge route={route} /><View style={styles.heroCopy}><Text style={styles.heroKicker}>KANPUR SMART CITY E-BUS PORTAL</Text><Text style={styles.heroTitle}>{route.name}</Text></View></View>
           <View style={styles.state}><View style={[styles.stateDot, live.error && styles.stateDotError]} /><Text style={styles.stateText}>{statusText}</Text></View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Refresh current live GPS positions" disabled={live.isFetching} onPress={refreshLiveData} style={({ pressed }) => [styles.refreshButton, live.isFetching && styles.disabledRefreshButton, pressed && styles.pressed]}>{isRefreshing ? <ActivityIndicator size="small" color="#102A43" /> : <MaterialIcons name="refresh" size={17} color="#102A43" />}<Text style={styles.refreshButtonText}>{isRefreshing ? "Refreshing live GPS…" : "Refresh GPS"}</Text></Pressable>
+          <View style={locationStyles.refreshRow}><Pressable accessibilityRole="button" accessibilityLabel="Refresh current live GPS positions" disabled={live.isFetching} onPress={refreshLiveData} style={({ pressed }) => [styles.refreshButton, live.isFetching && styles.disabledRefreshButton, pressed && styles.pressed]}>{isRefreshing ? <ActivityIndicator size="small" color="#102A43" /> : <MaterialIcons name="refresh" size={17} color="#102A43" />}<Text style={styles.refreshButtonText}>{isRefreshing ? "Refreshing live GPS…" : "Refresh GPS"}</Text></Pressable><View style={locationStyles.freshnessBadge}><MaterialIcons name="schedule" size={14} color="#AFCFEF" /><Text style={locationStyles.freshnessText}>GPS updated {gpsUpdatedLabel}</Text></View></View>
         </View>
 
         <View style={styles.mapWrap}>
-          {isInitialLoading ? <MapLoadingState /> : <><LiveMap path={live.data?.path ?? []} vehicles={live.data?.vehicles ?? []} region={region} selectedBusNumber={selectedBusNumber} onVehiclePress={setSelectedBusNumber} />{isRefreshing ? <View style={styles.refreshPill}><ActivityIndicator size="small" color="#1479E8" /><Text style={styles.refreshPillText}>Refreshing GPS…</Text></View> : null}</>}
+          {isInitialLoading ? <MapLoadingState /> : <><LiveMap ref={mapRef} path={live.data?.path ?? []} vehicles={live.data?.vehicles ?? []} region={region} selectedBusNumber={selectedBusNumber} onVehiclePress={setSelectedBusNumber} userLocation={userLocation} />{isRefreshing ? <View style={styles.refreshPill}><ActivityIndicator size="small" color="#1479E8" /><Text style={styles.refreshPillText}>Refreshing GPS…</Text></View> : null}<Pressable accessibilityRole="button" accessibilityLabel="Center map on my current location" disabled={isCentering} onPress={centerOnUser} style={({ pressed }) => [locationStyles.centerButton, isCentering && locationStyles.centerButtonDisabled, pressed && styles.pressed]}>{isCentering ? <ActivityIndicator size="small" color="#1479E8" /> : <MaterialIcons name="my-location" size={18} color="#1479E8" />}<Text style={locationStyles.centerButtonText}>{isCentering ? "Locating…" : "Center on me"}</Text></Pressable></>}
         </View>
+        {locationMessage ? <View style={locationStyles.locationMessage}><MaterialIcons name="location-off" size={17} color="#7D540E" /><Text style={locationStyles.locationMessageText}>{locationMessage}</Text></View> : null}
 
         {selectedBus ? <View style={styles.selectedCard}><View style={styles.selectedHeader}><View style={styles.selectedIcon}><MaterialIcons name="directions-bus" size={22} color="#1479E8" /></View><View style={styles.selectedCopy}><Text style={styles.selectedKicker}>SELECTED LIVE BUS</Text><Text style={styles.selectedTitle}>{selectedBus.busNumber}</Text></View><Pressable onPress={() => setSelectedBusNumber(null)} hitSlop={9}><MaterialIcons name="close" size={20} color="#52708D" /></Pressable></View><View style={styles.selectedDivider} /><View style={styles.detailRow}><MaterialIcons name="my-location" size={17} color="#1479E8" /><Text style={styles.detailText}>Position: {selectedBus.latitude.toFixed(5)}, {selectedBus.longitude.toFixed(5)}</Text></View><View style={styles.detailRow}><MaterialIcons name="place" size={17} color="#829AB1" /><View style={styles.detailCopy}><Text style={styles.detailLabel}>NEXT STOP</Text><Text style={styles.detailText}>Not published by the public live portal</Text></View></View><Pressable onPress={shareSelectedBus} style={({ pressed }) => [styles.shareButton, pressed && styles.pressed]}><MaterialIcons name="share" size={18} color="#1479E8" /><Text style={styles.shareButtonText}>Share live location</Text></Pressable><Text style={styles.selectedHint}>Shares only the selected bus number, current coordinates, and source—never device identifiers. No next-stop ETA is inferred.</Text></View> : <View style={styles.tapHint}><MaterialIcons name="touch-app" size={18} color="#1479E8" /><Text style={styles.tapHintText}>Tap any bus icon on the map to see its live details.</Text></View>}
 
@@ -81,4 +114,15 @@ function Unavailable() { return <ScreenContainer className="items-center justify
 
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 38 }, topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 2 }, back: { width: 42, height: 42, borderRadius: 14, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#D9E2EC", alignItems: "center", justifyContent: "center" }, disabledButton: { opacity: 0.55 }, topTitle: { color: "#102A43", fontSize: 16, fontWeight: "800" }, hero: { borderRadius: 21, backgroundColor: "#102A43", padding: 17, marginTop: 21 }, heroRow: { flexDirection: "row", alignItems: "center", gap: 11 }, heroCopy: { flex: 1 }, heroKicker: { color: "#AFCFEF", fontWeight: "800", fontSize: 10, letterSpacing: 0.7 }, heroTitle: { color: "#FFFFFF", fontSize: 15, fontWeight: "800", marginTop: 4 }, state: { flexDirection: "row", gap: 7, alignItems: "center", marginTop: 15 }, stateDot: { width: 8, height: 8, borderRadius: 5, backgroundColor: "#39C98A" }, stateDotError: { backgroundColor: "#F5B55D" }, stateText: { color: "#D5F5E6", fontWeight: "700", fontSize: 12, flex: 1 }, refreshButton: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, marginTop: 14, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10, backgroundColor: "#E1F0FF" }, disabledRefreshButton: { opacity: 0.7 }, refreshButtonText: { color: "#102A43", fontSize: 12, fontWeight: "900" }, mapWrap: { height: 292, borderRadius: 20, overflow: "hidden", marginTop: 14, backgroundColor: "#E8F3FB", position: "relative" }, mapLoading: { flex: 1, alignItems: "center", justifyContent: "center", padding: 28, backgroundColor: "#F4F9FD" }, mapLoadingTitle: { color: "#243B53", fontSize: 15, fontWeight: "800", marginTop: 13 }, mapLoadingCopy: { color: "#627D98", fontSize: 12, marginTop: 5, textAlign: "center" }, skeletonGroup: { width: "100%", gap: 8, marginTop: 20 }, skeletonLine: { height: 9, borderRadius: 9, backgroundColor: "#DDEBF7", width: "72%" }, skeletonWide: { width: "100%" }, skeletonShort: { width: "48%" }, refreshPill: { position: "absolute", right: 12, top: 12, flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 7, paddingHorizontal: 9, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.94)", borderWidth: 1, borderColor: "#CDE5FF" }, refreshPillText: { color: "#1479E8", fontSize: 11, fontWeight: "800" }, selectedCard: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#B9DCF9", borderRadius: 18, padding: 14, marginTop: 12 }, selectedHeader: { flexDirection: "row", alignItems: "center", gap: 10 }, selectedIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: "#EDF6FF", alignItems: "center", justifyContent: "center" }, selectedCopy: { flex: 1 }, selectedKicker: { color: "#52708D", fontSize: 10, fontWeight: "800", letterSpacing: 0.8 }, selectedTitle: { color: "#102A43", fontSize: 16, fontWeight: "800", marginTop: 2 }, selectedDivider: { height: 1, backgroundColor: "#E8EFF5", marginVertical: 12 }, detailRow: { flexDirection: "row", gap: 8, alignItems: "flex-start", marginTop: 8 }, detailCopy: { flex: 1 }, detailLabel: { color: "#829AB1", fontWeight: "800", letterSpacing: 0.6, fontSize: 10 }, detailText: { color: "#52708D", fontSize: 12, lineHeight: 18, fontWeight: "600" }, shareButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderWidth: 1, borderColor: "#B9DCF9", backgroundColor: "#EFF7FF", borderRadius: 12, paddingVertical: 10, marginTop: 13 }, shareButtonText: { color: "#1479E8", fontSize: 12, fontWeight: "800" }, selectedHint: { color: "#829AB1", fontSize: 11, lineHeight: 16, marginTop: 12 }, tapHint: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 14, backgroundColor: "#EFF7FF", padding: 12, marginTop: 12 }, tapHintText: { color: "#376B9B", fontWeight: "700", fontSize: 12 }, sectionTitle: { color: "#102A43", fontSize: 19, fontWeight: "800", marginTop: 26, marginBottom: 12 }, vehicleList: { gap: 9 }, vehicle: { flexDirection: "row", gap: 11, alignItems: "center", padding: 13, borderRadius: 16, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E8EFF5" }, busIcon: { width: 39, height: 39, borderRadius: 12, backgroundColor: "#EDF6FF", alignItems: "center", justifyContent: "center" }, vehicleCopy: { flex: 1 }, vehicleName: { color: "#243B53", fontSize: 14, fontWeight: "800" }, vehicleDetail: { color: "#829AB1", fontSize: 11, lineHeight: 16, marginTop: 3 }, liveTag: { flexDirection: "row", gap: 5, alignItems: "center", paddingHorizontal: 7, paddingVertical: 5, borderRadius: 7, backgroundColor: "#EAF9F1" }, liveTagDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#1C9A65" }, liveTagText: { color: "#1C7B52", fontSize: 10, fontWeight: "800" }, empty: { alignItems: "center", padding: 26, backgroundColor: "#FFFFFF", borderRadius: 18, borderWidth: 1, borderColor: "#E8EFF5" }, emptyTitle: { color: "#243B53", fontSize: 17, fontWeight: "800", marginTop: 10 }, emptyCopy: { color: "#627D98", fontSize: 12, textAlign: "center", lineHeight: 18, marginTop: 5 }, retry: { backgroundColor: "#1479E8", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 11, marginTop: 14 }, retryText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" }, disclaimer: { flexDirection: "row", gap: 9, borderRadius: 15, backgroundColor: "#F3F7FA", padding: 13, marginTop: 17 }, disclaimerText: { flex: 1, color: "#52708D", fontSize: 12, lineHeight: 18, fontWeight: "600" }, updated: { color: "#829AB1", fontSize: 11, fontWeight: "700", textAlign: "center", marginTop: 12 }, detailsButton: { marginTop: 18 }, pressed: { opacity: 0.74, transform: [{ scale: 0.985 }] },
+});
+
+const locationStyles = StyleSheet.create({
+  refreshRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 9, marginTop: 14 },
+  freshnessBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 7, paddingHorizontal: 9, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.1)", borderWidth: 1, borderColor: "rgba(175,207,239,0.35)", maxWidth: "64%" },
+  freshnessText: { color: "#D5E8F8", fontSize: 10, fontWeight: "800", flexShrink: 1 },
+  centerButton: { position: "absolute", right: 12, bottom: 12, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.96)", borderWidth: 1, borderColor: "#CDE5FF" },
+  centerButtonDisabled: { opacity: 0.72 },
+  centerButtonText: { color: "#1479E8", fontSize: 11, fontWeight: "900" },
+  locationMessage: { flexDirection: "row", gap: 8, padding: 12, marginTop: 12, backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#F8D7A9", borderRadius: 14 },
+  locationMessageText: { flex: 1, color: "#7D540E", fontSize: 12, lineHeight: 18, fontWeight: "600" },
 });

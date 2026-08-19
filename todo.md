@@ -108,3 +108,5 @@
 - [x] Fix the remote-alert registration effect dependency loop that currently causes a maximum update depth runtime error.
 - [x] Add a manual refresh control for fetching current public live GPS positions on the map screen.
 - [x] Add clear initial-loading and refresh-in-progress feedback while live GPS data is requested.
+- [x] Show the exact public GPS update timestamp beside live map refresh controls.
+- [x] Add a permission-safe Center on Me control that recenters the native live map on the rider’s current location.

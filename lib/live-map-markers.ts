@@ -1,7 +1,7 @@
 import { getFavouriteEndpointTargets, haversineMeters } from "@/lib/proximity-alerts";
 
 export type MapCoordinate = { latitude: number; longitude: number };
-export type NearbySavedTransitMarker = MapCoordinate & { id: string; kind: "saved-route" | "favourite-stop"; title: string; detail: string };
+export type NearbySavedTransitMarker = MapCoordinate & { id: string; kind: "saved-route" | "favourite-stop"; title: string; detail: string; routeId: string; stopId?: string };
 
 const NEARBY_MARKER_RADIUS_METERS = 4_000;
 
@@ -32,12 +32,12 @@ export function getNearbySavedTransitMarkers(input: {
   if (savedRouteIds.includes(routeId)) {
     const endpoints = [{ coordinate: origin, label: "origin" }, { coordinate: destination, label: "destination" }];
     const nearestEndpoint = endpoints.sort((a, b) => haversineMeters(riderLocation.latitude, riderLocation.longitude, a.coordinate.latitude, a.coordinate.longitude) - haversineMeters(riderLocation.latitude, riderLocation.longitude, b.coordinate.latitude, b.coordinate.longitude))[0];
-    addIfNearby({ id: `saved-route:${routeId}:${nearestEndpoint.label}`, kind: "saved-route", title: `Saved route ${routeNumber}`, detail: `Published live-route ${nearestEndpoint.label} coordinate`, ...nearestEndpoint.coordinate });
+    addIfNearby({ id: `saved-route:${routeId}:${nearestEndpoint.label}`, kind: "saved-route", title: `Saved route ${routeNumber}`, detail: `Published live-route ${nearestEndpoint.label} coordinate`, routeId, ...nearestEndpoint.coordinate });
   }
 
   getFavouriteEndpointTargets(favouriteStopIds).filter((target) => target.route.id === routeId).forEach((target) => {
     const coordinate = target.endpoint === "origin" ? origin : destination;
-    addIfNearby({ id: `favourite-stop:${target.stopId}`, kind: "favourite-stop", title: target.stopName, detail: `Favourite stop · ${target.route.number} ${target.endpoint}`, ...coordinate });
+    addIfNearby({ id: `favourite-stop:${target.stopId}`, kind: "favourite-stop", title: target.stopName, detail: `Favourite stop · ${target.route.number} ${target.endpoint}`, routeId: target.route.id, stopId: target.stopId, ...coordinate });
   });
 
   return markers;

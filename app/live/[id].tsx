@@ -1,10 +1,11 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { router, useLocalSearchParams } from "expo-router";
+import * as Battery from "expo-battery";
 import * as Location from "expo-location";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 
-import { LiveMap, type LiveMapHandle } from "@/components/live-map";
+import { LiveMap, type LiveMapHandle, type NearbyTransitMarker } from "@/components/live-map";
 import { ScreenContainer } from "@/components/screen-container";
 import { PrimaryButton, RouteBadge } from "@/components/transit-ui";
 import { getRoute, PORTAL_ROUTE_CODES } from "@/lib/transit-data";
@@ -21,10 +22,12 @@ export default function LiveRouteScreen() {
   const [isCentering, setIsCentering] = useState(false);
   const [isStartingAutoFollow, setIsStartingAutoFollow] = useState(false);
   const [isAutoFollowEnabled, setIsAutoFollowEnabled] = useState(false);
+  const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
+  const [selectedNearbyMarker, setSelectedNearbyMarker] = useState<NearbyTransitMarker | null>(null);
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
   const mapRef = useRef<LiveMapHandle>(null);
   const locationSubscriptionRef = useRef<Location.LocationSubscription | null>(null);
-  const { savedRoutes, favoriteStops } = useTransitStore();
+  const { savedRoutes, favoriteStops, nearbyMarkerRadiusMeters } = useTransitStore();
   const live = trpc.transit.live.useQuery(
     { routeCode: routeCode ?? "KE1" },
     { enabled: Boolean(routeCode), refetchInterval: 30_000, refetchOnWindowFocus: true },
@@ -32,6 +35,31 @@ export default function LiveRouteScreen() {
   useEffect(() => () => {
     locationSubscriptionRef.current?.remove();
   }, []);
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    let subscription: Battery.Subscription | undefined;
+    let active = true;
+    void (async () => {
+      if (!await Battery.isAvailableAsync()) return;
+      const level = await Battery.getBatteryLevelAsync();
+      if (active && level >= 0) setBatteryLevel(level);
+      subscription = Battery.addBatteryLevelListener(({ batteryLevel: nextLevel }) => {
+        if (nextLevel >= 0) setBatteryLevel(nextLevel);
+      });
+    })();
+    return () => {
+      active = false;
+      subscription?.remove();
+    };
+  }, []);
+  const isBatteryLow = batteryLevel !== null && batteryLevel >= 0 && batteryLevel < 0.2;
+  useEffect(() => {
+    if (!isAutoFollowEnabled || !isBatteryLow) return;
+    locationSubscriptionRef.current?.remove();
+    locationSubscriptionRef.current = null;
+    setIsAutoFollowEnabled(false);
+    setLocationMessage(`Auto-follow paused to save battery (${Math.round((batteryLevel ?? 0) * 100)}%). It can be restarted above 20%.`);
+  }, [batteryLevel, isAutoFollowEnabled, isBatteryLow]);
 
   if (!route || !routeCode) return <Unavailable />;
 
@@ -42,7 +70,7 @@ export default function LiveRouteScreen() {
   const isRefreshing = live.isRefetching || (live.isFetching && Boolean(live.data));
   const gpsUpdatedAt = live.data ? new Date(live.data.fetchedAt) : null;
   const gpsUpdatedLabel = gpsUpdatedAt ? gpsUpdatedAt.toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "Waiting for GPS";
-  const nearbyMarkers = getNearbySavedTransitMarkers({ riderLocation: userLocation, routeId: route.id, routeNumber: route.number, path: live.data?.path ?? [], savedRouteIds: savedRoutes, favouriteStopIds: favoriteStops });
+  const nearbyMarkers = getNearbySavedTransitMarkers({ riderLocation: userLocation, routeId: route.id, routeNumber: route.number, path: live.data?.path ?? [], savedRouteIds: savedRoutes, favouriteStopIds: favoriteStops, radiusMeters: nearbyMarkerRadiusMeters });
   const statusText = isInitialLoading
     ? "Connecting to live portal…"
     : isRefreshing
@@ -89,6 +117,10 @@ export default function LiveRouteScreen() {
       return;
     }
     if (isStartingAutoFollow) return;
+    if (isBatteryLow) {
+      setLocationMessage(`Auto-follow is paused below 20% battery (${Math.round((batteryLevel ?? 0) * 100)}%). Charge the device or use Center on Me.`);
+      return;
+    }
     setIsStartingAutoFollow(true);
     setLocationMessage(null);
     try {
@@ -139,10 +171,12 @@ export default function LiveRouteScreen() {
         </View>
 
         <View style={styles.mapWrap}>
-          {isInitialLoading ? <MapLoadingState /> : <><LiveMap ref={mapRef} path={live.data?.path ?? []} vehicles={live.data?.vehicles ?? []} region={region} selectedBusNumber={selectedBusNumber} onVehiclePress={setSelectedBusNumber} userLocation={userLocation} nearbyMarkers={nearbyMarkers} />{isRefreshing ? <View style={styles.refreshPill}><ActivityIndicator size="small" color="#1479E8" /><Text style={styles.refreshPillText}>Refreshing GPS…</Text></View> : null}<View style={locationStyles.mapActions}><Pressable accessibilityRole="button" accessibilityLabel="Center map on my current location" disabled={isCentering} onPress={centerOnUser} style={({ pressed }) => [locationStyles.centerButton, isCentering && locationStyles.centerButtonDisabled, pressed && styles.pressed]}>{isCentering ? <ActivityIndicator size="small" color="#1479E8" /> : <MaterialIcons name="my-location" size={18} color="#1479E8" />}<Text style={locationStyles.centerButtonText}>{isCentering ? "Locating…" : "Center on me"}</Text></Pressable><Pressable accessibilityRole="switch" accessibilityState={{ checked: isAutoFollowEnabled }} accessibilityLabel="Toggle foreground auto-follow for my location" disabled={isStartingAutoFollow} onPress={toggleAutoFollow} style={({ pressed }) => [locationStyles.autoFollowButton, isAutoFollowEnabled && locationStyles.autoFollowButtonActive, isStartingAutoFollow && locationStyles.centerButtonDisabled, pressed && styles.pressed]}>{isStartingAutoFollow ? <ActivityIndicator size="small" color="#1479E8" /> : <MaterialIcons name={isAutoFollowEnabled ? "gps-fixed" : "gps-not-fixed"} size={18} color={isAutoFollowEnabled ? "#FFFFFF" : "#1479E8"} />}<Text style={[locationStyles.centerButtonText, isAutoFollowEnabled && locationStyles.autoFollowText]}>{isStartingAutoFollow ? "Starting…" : isAutoFollowEnabled ? "Following you" : "Auto-follow"}</Text></Pressable></View></>}
+          {isInitialLoading ? <MapLoadingState /> : <><LiveMap ref={mapRef} path={live.data?.path ?? []} vehicles={live.data?.vehicles ?? []} region={region} selectedBusNumber={selectedBusNumber} onVehiclePress={setSelectedBusNumber} userLocation={userLocation} nearbyMarkers={nearbyMarkers} onNearbyMarkerPress={setSelectedNearbyMarker} />{isRefreshing ? <View style={styles.refreshPill}><ActivityIndicator size="small" color="#1479E8" /><Text style={styles.refreshPillText}>Refreshing GPS…</Text></View> : null}<View style={locationStyles.mapActions}><Pressable accessibilityRole="button" accessibilityLabel="Center map on my current location" disabled={isCentering} onPress={centerOnUser} style={({ pressed }) => [locationStyles.centerButton, isCentering && locationStyles.centerButtonDisabled, pressed && styles.pressed]}>{isCentering ? <ActivityIndicator size="small" color="#1479E8" /> : <MaterialIcons name="my-location" size={18} color="#1479E8" />}<Text style={locationStyles.centerButtonText}>{isCentering ? "Locating…" : "Center on me"}</Text></Pressable><Pressable accessibilityRole="switch" accessibilityState={{ checked: isAutoFollowEnabled, disabled: isBatteryLow }} accessibilityLabel="Toggle foreground auto-follow for my location" disabled={isStartingAutoFollow || isBatteryLow} onPress={toggleAutoFollow} style={({ pressed }) => [locationStyles.autoFollowButton, isAutoFollowEnabled && locationStyles.autoFollowButtonActive, (isStartingAutoFollow || isBatteryLow) && locationStyles.centerButtonDisabled, pressed && styles.pressed]}>{isStartingAutoFollow ? <ActivityIndicator size="small" color="#1479E8" /> : <MaterialIcons name={isAutoFollowEnabled ? "gps-fixed" : "gps-not-fixed"} size={18} color={isAutoFollowEnabled ? "#FFFFFF" : "#1479E8"} />}<Text style={[locationStyles.centerButtonText, isAutoFollowEnabled && locationStyles.autoFollowText]}>{isStartingAutoFollow ? "Starting…" : isAutoFollowEnabled ? "Following you" : isBatteryLow ? "Battery paused" : "Auto-follow"}</Text></Pressable></View></>}
         </View>
         {locationMessage ? <View style={locationStyles.locationMessage}><MaterialIcons name="location-off" size={17} color="#7D540E" /><Text style={locationStyles.locationMessageText}>{locationMessage}</Text></View> : null}
         {isAutoFollowEnabled ? <View style={locationStyles.followNotice}><View style={locationStyles.followDot} /><Text style={locationStyles.followNoticeText}>Foreground auto-follow is active. It stops when you turn it off or leave this screen.</Text></View> : null}
+        {isBatteryLow ? <View style={locationStyles.batteryNotice}><MaterialIcons name="battery-alert" size={17} color="#9A6700" /><Text style={locationStyles.batteryNoticeText}>Battery is {Math.round((batteryLevel ?? 0) * 100)}%. Auto-follow stays paused below 20% to reduce location use.</Text></View> : null}
+        <NearbyMarkerSheet marker={selectedNearbyMarker} onClose={() => setSelectedNearbyMarker(null)} />
 
         {selectedBus ? <View style={styles.selectedCard}><View style={styles.selectedHeader}><View style={styles.selectedIcon}><MaterialIcons name="directions-bus" size={22} color="#1479E8" /></View><View style={styles.selectedCopy}><Text style={styles.selectedKicker}>SELECTED LIVE BUS</Text><Text style={styles.selectedTitle}>{selectedBus.busNumber}</Text></View><Pressable onPress={() => setSelectedBusNumber(null)} hitSlop={9}><MaterialIcons name="close" size={20} color="#52708D" /></Pressable></View><View style={styles.selectedDivider} /><View style={styles.detailRow}><MaterialIcons name="my-location" size={17} color="#1479E8" /><Text style={styles.detailText}>Position: {selectedBus.latitude.toFixed(5)}, {selectedBus.longitude.toFixed(5)}</Text></View><View style={styles.detailRow}><MaterialIcons name="place" size={17} color="#829AB1" /><View style={styles.detailCopy}><Text style={styles.detailLabel}>NEXT STOP</Text><Text style={styles.detailText}>Not published by the public live portal</Text></View></View><Pressable onPress={shareSelectedBus} style={({ pressed }) => [styles.shareButton, pressed && styles.pressed]}><MaterialIcons name="share" size={18} color="#1479E8" /><Text style={styles.shareButtonText}>Share live location</Text></Pressable><Text style={styles.selectedHint}>Shares only the selected bus number, current coordinates, and source—never device identifiers. No next-stop ETA is inferred.</Text></View> : <View style={styles.tapHint}><MaterialIcons name="touch-app" size={18} color="#1479E8" /><Text style={styles.tapHintText}>Tap any bus icon on the map to see its live details.</Text></View>}
 
@@ -161,6 +195,7 @@ function VehicleLoadingState() { return <View style={styles.empty}><ActivityIndi
 function toRegion(points: { latitude: number; longitude: number }[]) { if (!points.length) return { latitude: 26.4499, longitude: 80.3319, latitudeDelta: 0.12, longitudeDelta: 0.12 }; const latitudes = points.map((point) => point.latitude); const longitudes = points.map((point) => point.longitude); const minLat = Math.min(...latitudes); const maxLat = Math.max(...latitudes); const minLng = Math.min(...longitudes); const maxLng = Math.max(...longitudes); return { latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2, latitudeDelta: Math.max(0.04, (maxLat - minLat) * 1.4), longitudeDelta: Math.max(0.04, (maxLng - minLng) * 1.4) }; }
 function EmptyVehicleState() { return <View style={styles.empty}><MaterialIcons name="directions-bus" size={28} color="#829AB1" /><Text style={styles.emptyTitle}>No active buses reported</Text><Text style={styles.emptyCopy}>The portal is reachable but did not return a currently active vehicle for this route.</Text></View>; }
 function ErrorState({ onRetry }: { onRetry: () => void }) { return <View style={styles.empty}><MaterialIcons name="cloud-off" size={28} color="#829AB1" /><Text style={styles.emptyTitle}>Live portal unavailable</Text><Text style={styles.emptyCopy}>The official public portal did not respond. Try refreshing in a moment.</Text><Pressable onPress={onRetry} style={({ pressed }) => [styles.retry, pressed && styles.pressed]}><Text style={styles.retryText}>Retry now</Text></Pressable></View>; }
+function NearbyMarkerSheet({ marker, onClose }: { marker: NearbyTransitMarker | null; onClose: () => void }) { if (!marker) return null; const isFavouriteStop = marker.kind === "favourite-stop"; return <Modal transparent animationType="slide" visible onRequestClose={onClose}><View style={sheetStyles.backdrop}><Pressable style={sheetStyles.backdropTap} onPress={onClose} /><View style={sheetStyles.sheet}><View style={sheetStyles.handle} /><View style={sheetStyles.header}><View style={[sheetStyles.markerIcon, isFavouriteStop ? sheetStyles.stopIcon : sheetStyles.routeIcon]}><MaterialIcons name={isFavouriteStop ? "star" : "bookmark"} size={20} color="#FFFFFF" /></View><View style={sheetStyles.headerCopy}><Text style={sheetStyles.kicker}>{isFavouriteStop ? "NEARBY FAVOURITE STOP" : "NEARBY SAVED ROUTE"}</Text><Text style={sheetStyles.title}>{marker.title}</Text></View><Pressable accessibilityLabel="Close nearby marker details" onPress={onClose} hitSlop={10}><MaterialIcons name="close" size={22} color="#52708D" /></Pressable></View><Text style={sheetStyles.detail}>{marker.detail}</Text><View style={sheetStyles.sourceRow}><MaterialIcons name="verified" size={16} color="#1479E8" /><Text style={sheetStyles.sourceText}>Marker uses a published public live-route endpoint coordinate.</Text></View><Text style={sheetStyles.coordinate}>Coordinate: {marker.latitude.toFixed(5)}, {marker.longitude.toFixed(5)}</Text><Pressable onPress={() => { onClose(); router.push((isFavouriteStop && marker.stopId ? `/stop/${marker.stopId}` : `/route/${marker.routeId}`) as never); }} style={({ pressed }) => [sheetStyles.primaryAction, pressed && styles.pressed]}><MaterialIcons name={isFavouriteStop ? "place" : "route"} size={18} color="#FFFFFF" /><Text style={sheetStyles.primaryActionText}>{isFavouriteStop ? "Open stop details" : "Open route details"}</Text></Pressable></View></View></Modal>; }
 function Unavailable() { return <ScreenContainer className="items-center justify-center p-6" edges={["top", "bottom", "left", "right"]}><MaterialIcons name="near-me-disabled" size={36} color="#829AB1" /><Text style={styles.emptyTitle}>Live tracking unavailable</Text><Text style={styles.emptyCopy}>This published timetable route does not have a matching public live-location feed.</Text><PrimaryButton label="Browse routes" onPress={() => router.replace("/search" as never)} style={styles.detailsButton} /></ScreenContainer>; }
 
 const styles = StyleSheet.create({
@@ -183,4 +218,8 @@ const locationStyles = StyleSheet.create({
   followNotice: { flexDirection: "row", alignItems: "center", gap: 8, padding: 10, marginTop: 10, borderRadius: 12, backgroundColor: "#EAF9F1" },
   followDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#1C9A65" },
   followNoticeText: { flex: 1, color: "#1C7B52", fontSize: 11, lineHeight: 16, fontWeight: "700" },
+  batteryNotice: { flexDirection: "row", alignItems: "center", gap: 8, padding: 10, marginTop: 10, borderRadius: 12, backgroundColor: "#FFF7E6", borderWidth: 1, borderColor: "#F8D7A9" },
+  batteryNoticeText: { flex: 1, color: "#8A5A00", fontSize: 11, lineHeight: 16, fontWeight: "700" },
 });
+
+const sheetStyles = StyleSheet.create({ backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(16,42,67,0.38)" }, backdropTap: { flex: 1 }, sheet: { backgroundColor: "#FFFFFF", borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingBottom: 30, paddingTop: 10 }, handle: { alignSelf: "center", width: 38, height: 4, borderRadius: 4, backgroundColor: "#CBD7E3", marginBottom: 17 }, header: { flexDirection: "row", alignItems: "center", gap: 11 }, markerIcon: { width: 40, height: 40, borderRadius: 13, alignItems: "center", justifyContent: "center" }, routeIcon: { backgroundColor: "#6857CE" }, stopIcon: { backgroundColor: "#DE6B48" }, headerCopy: { flex: 1 }, kicker: { color: "#52708D", letterSpacing: 0.8, fontWeight: "900", fontSize: 10 }, title: { color: "#102A43", fontSize: 17, fontWeight: "900", marginTop: 3 }, detail: { color: "#526D82", fontSize: 13, lineHeight: 19, marginTop: 17 }, sourceRow: { flexDirection: "row", gap: 7, alignItems: "flex-start", padding: 11, borderRadius: 12, backgroundColor: "#EFF7FF", marginTop: 14 }, sourceText: { flex: 1, color: "#376B9B", fontSize: 11, lineHeight: 16, fontWeight: "700" }, coordinate: { color: "#829AB1", fontSize: 11, fontWeight: "700", marginTop: 12 }, primaryAction: { marginTop: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "#1479E8", paddingVertical: 13, borderRadius: 13 }, primaryActionText: { color: "#FFFFFF", fontSize: 13, fontWeight: "900" } });

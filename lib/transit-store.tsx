@@ -11,6 +11,7 @@ type TransitStore = TransitPreferences & {
   setNativeAlertsEnabled: (enabled: boolean) => void;
   recordProximityAlert: (key: string) => void;
   setAlertRadiusMeters: (radius: 500 | 1000) => void;
+  setNearbyMarkerRadiusMeters: (radius: 500 | 1000 | 2000 | 3000 | 4000 | 5000) => void;
   setFavoriteStopRadius: (stopId: string, radius: 500 | 1000) => void;
   setFavoriteStopNickname: (stopId: string, nickname: string) => void;
   remoteRegistrationStatus: "idle" | "registering" | "registered" | "unavailable" | "error";
@@ -137,6 +138,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     setNativeAlertsEnabled: (enabled) => updatePreferences((current) => ({ ...current, nativeAlertsEnabled: enabled })),
     recordProximityAlert: (key) => updatePreferences((current) => ({ ...current, proximityAlertLog: { ...current.proximityAlertLog, [key]: Date.now() } })),
     setAlertRadiusMeters: (radius) => updatePreferences((current) => ({ ...current, alertRadiusMeters: radius })),
+    setNearbyMarkerRadiusMeters: (radius) => updatePreferences((current) => ({ ...current, nearbyMarkerRadiusMeters: radius })),
     setFavoriteStopRadius: (stopId, radius) => updatePreferences((current) => { const next = { ...current, favoriteStopRadii: { ...current.favoriteStopRadii, [stopId]: radius } }; return next.favoriteStops.includes(stopId) ? queueSavedDataOperation(next, { key: `favouriteStop:${stopId}`, resource: "favouriteStop", action: "upsert", stopId, nickname: next.favoriteStopNicknames[stopId] ?? null, alertRadiusMeters: radius, alertEnabled: true }) : next; }),
     setFavoriteStopNickname: (stopId, nickname) => updatePreferences((current) => { const favoriteStopNicknames = { ...current.favoriteStopNicknames }; const normalized = nickname.trim().slice(0, 36); if (normalized) favoriteStopNicknames[stopId] = normalized; else delete favoriteStopNicknames[stopId]; const next = { ...current, favoriteStopNicknames }; return next.favoriteStops.includes(stopId) ? queueSavedDataOperation(next, { key: `favouriteStop:${stopId}`, resource: "favouriteStop", action: "upsert", stopId, nickname: next.favoriteStopNicknames[stopId] ?? null, alertRadiusMeters: next.favoriteStopRadii[stopId] ?? next.alertRadiusMeters, alertEnabled: true }) : next; }),
     setRemoteRegistrationStatus: updateRemoteRegistrationStatus,

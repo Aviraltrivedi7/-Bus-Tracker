@@ -113,3 +113,6 @@
 - [x] Add a distinct animated current-location marker with a subtle pulse on the native live map.
 - [x] Show nearby saved routes and favourite stops as source-backed custom map markers after locating the rider.
 - [x] Add a foreground-only auto-follow control that continuously recenters the map while the rider moves.
+- [x] Add a bottom sheet with route or favourite-stop detail when a nearby custom marker is selected.
+- [x] Add a persisted Settings slider that controls the source-backed nearby-marker search radius.
+- [x] Monitor foreground battery level and automatically pause Auto-follow below 20% charge.

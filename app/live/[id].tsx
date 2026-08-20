@@ -1,13 +1,15 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 
 import { LiveMap, type LiveMapHandle } from "@/components/live-map";
 import { ScreenContainer } from "@/components/screen-container";
 import { PrimaryButton, RouteBadge } from "@/components/transit-ui";
 import { getRoute, PORTAL_ROUTE_CODES } from "@/lib/transit-data";
+import { getNearbySavedTransitMarkers } from "@/lib/live-map-markers";
+import { useTransitStore } from "@/lib/transit-store";
 import { trpc } from "@/lib/trpc";
 
 export default function LiveRouteScreen() {
@@ -17,12 +19,19 @@ export default function LiveRouteScreen() {
   const [selectedBusNumber, setSelectedBusNumber] = useState<string | null>(null);
   const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [isCentering, setIsCentering] = useState(false);
+  const [isStartingAutoFollow, setIsStartingAutoFollow] = useState(false);
+  const [isAutoFollowEnabled, setIsAutoFollowEnabled] = useState(false);
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
   const mapRef = useRef<LiveMapHandle>(null);
+  const locationSubscriptionRef = useRef<Location.LocationSubscription | null>(null);
+  const { savedRoutes, favoriteStops } = useTransitStore();
   const live = trpc.transit.live.useQuery(
     { routeCode: routeCode ?? "KE1" },
     { enabled: Boolean(routeCode), refetchInterval: 30_000, refetchOnWindowFocus: true },
   );
+  useEffect(() => () => {
+    locationSubscriptionRef.current?.remove();
+  }, []);
 
   if (!route || !routeCode) return <Unavailable />;
 
@@ -33,6 +42,7 @@ export default function LiveRouteScreen() {
   const isRefreshing = live.isRefetching || (live.isFetching && Boolean(live.data));
   const gpsUpdatedAt = live.data ? new Date(live.data.fetchedAt) : null;
   const gpsUpdatedLabel = gpsUpdatedAt ? gpsUpdatedAt.toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "Waiting for GPS";
+  const nearbyMarkers = getNearbySavedTransitMarkers({ riderLocation: userLocation, routeId: route.id, routeNumber: route.number, path: live.data?.path ?? [], savedRouteIds: savedRoutes, favouriteStopIds: favoriteStops });
   const statusText = isInitialLoading
     ? "Connecting to live portal…"
     : isRefreshing
@@ -68,6 +78,46 @@ export default function LiveRouteScreen() {
       setIsCentering(false);
     }
   };
+  const stopAutoFollow = () => {
+    locationSubscriptionRef.current?.remove();
+    locationSubscriptionRef.current = null;
+    setIsAutoFollowEnabled(false);
+  };
+  const toggleAutoFollow = async () => {
+    if (isAutoFollowEnabled) {
+      stopAutoFollow();
+      return;
+    }
+    if (isStartingAutoFollow) return;
+    setIsStartingAutoFollow(true);
+    setLocationMessage(null);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== "granted") {
+        setLocationMessage("Location permission was not granted. Enable it in phone settings to use Auto-follow.");
+        return;
+      }
+      if (!await Location.hasServicesEnabledAsync()) {
+        setLocationMessage("Turn on device location services, then try Auto-follow again.");
+        return;
+      }
+      locationSubscriptionRef.current?.remove();
+      const initialPosition = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const initialLocation = { latitude: initialPosition.coords.latitude, longitude: initialPosition.coords.longitude };
+      setUserLocation(initialLocation);
+      mapRef.current?.animateToRegion({ ...initialLocation, latitudeDelta: 0.025, longitudeDelta: 0.025 }, 500);
+      locationSubscriptionRef.current = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: 8_000, distanceInterval: 20 }, (position) => {
+        const nextLocation = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+        setUserLocation(nextLocation);
+        mapRef.current?.animateToRegion({ ...nextLocation, latitudeDelta: 0.025, longitudeDelta: 0.025 }, 500);
+      });
+      setIsAutoFollowEnabled(true);
+    } catch {
+      setLocationMessage("Auto-follow could not start. Check device location services and try again.");
+    } finally {
+      setIsStartingAutoFollow(false);
+    }
+  };
   const shareSelectedBus = async () => {
     if (!selectedBus) return;
     await Share.share({ title: `${route.number} live bus`, message: `${route.number} bus ${selectedBus.busNumber} is currently at ${selectedBus.latitude.toFixed(5)}, ${selectedBus.longitude.toFixed(5)}. Live position source: Kanpur Smart City e-Bus portal. Open Bus Tracker Pro for the latest refresh.` });
@@ -89,9 +139,10 @@ export default function LiveRouteScreen() {
         </View>
 
         <View style={styles.mapWrap}>
-          {isInitialLoading ? <MapLoadingState /> : <><LiveMap ref={mapRef} path={live.data?.path ?? []} vehicles={live.data?.vehicles ?? []} region={region} selectedBusNumber={selectedBusNumber} onVehiclePress={setSelectedBusNumber} userLocation={userLocation} />{isRefreshing ? <View style={styles.refreshPill}><ActivityIndicator size="small" color="#1479E8" /><Text style={styles.refreshPillText}>Refreshing GPS…</Text></View> : null}<Pressable accessibilityRole="button" accessibilityLabel="Center map on my current location" disabled={isCentering} onPress={centerOnUser} style={({ pressed }) => [locationStyles.centerButton, isCentering && locationStyles.centerButtonDisabled, pressed && styles.pressed]}>{isCentering ? <ActivityIndicator size="small" color="#1479E8" /> : <MaterialIcons name="my-location" size={18} color="#1479E8" />}<Text style={locationStyles.centerButtonText}>{isCentering ? "Locating…" : "Center on me"}</Text></Pressable></>}
+          {isInitialLoading ? <MapLoadingState /> : <><LiveMap ref={mapRef} path={live.data?.path ?? []} vehicles={live.data?.vehicles ?? []} region={region} selectedBusNumber={selectedBusNumber} onVehiclePress={setSelectedBusNumber} userLocation={userLocation} nearbyMarkers={nearbyMarkers} />{isRefreshing ? <View style={styles.refreshPill}><ActivityIndicator size="small" color="#1479E8" /><Text style={styles.refreshPillText}>Refreshing GPS…</Text></View> : null}<View style={locationStyles.mapActions}><Pressable accessibilityRole="button" accessibilityLabel="Center map on my current location" disabled={isCentering} onPress={centerOnUser} style={({ pressed }) => [locationStyles.centerButton, isCentering && locationStyles.centerButtonDisabled, pressed && styles.pressed]}>{isCentering ? <ActivityIndicator size="small" color="#1479E8" /> : <MaterialIcons name="my-location" size={18} color="#1479E8" />}<Text style={locationStyles.centerButtonText}>{isCentering ? "Locating…" : "Center on me"}</Text></Pressable><Pressable accessibilityRole="switch" accessibilityState={{ checked: isAutoFollowEnabled }} accessibilityLabel="Toggle foreground auto-follow for my location" disabled={isStartingAutoFollow} onPress={toggleAutoFollow} style={({ pressed }) => [locationStyles.autoFollowButton, isAutoFollowEnabled && locationStyles.autoFollowButtonActive, isStartingAutoFollow && locationStyles.centerButtonDisabled, pressed && styles.pressed]}>{isStartingAutoFollow ? <ActivityIndicator size="small" color="#1479E8" /> : <MaterialIcons name={isAutoFollowEnabled ? "gps-fixed" : "gps-not-fixed"} size={18} color={isAutoFollowEnabled ? "#FFFFFF" : "#1479E8"} />}<Text style={[locationStyles.centerButtonText, isAutoFollowEnabled && locationStyles.autoFollowText]}>{isStartingAutoFollow ? "Starting…" : isAutoFollowEnabled ? "Following you" : "Auto-follow"}</Text></Pressable></View></>}
         </View>
         {locationMessage ? <View style={locationStyles.locationMessage}><MaterialIcons name="location-off" size={17} color="#7D540E" /><Text style={locationStyles.locationMessageText}>{locationMessage}</Text></View> : null}
+        {isAutoFollowEnabled ? <View style={locationStyles.followNotice}><View style={locationStyles.followDot} /><Text style={locationStyles.followNoticeText}>Foreground auto-follow is active. It stops when you turn it off or leave this screen.</Text></View> : null}
 
         {selectedBus ? <View style={styles.selectedCard}><View style={styles.selectedHeader}><View style={styles.selectedIcon}><MaterialIcons name="directions-bus" size={22} color="#1479E8" /></View><View style={styles.selectedCopy}><Text style={styles.selectedKicker}>SELECTED LIVE BUS</Text><Text style={styles.selectedTitle}>{selectedBus.busNumber}</Text></View><Pressable onPress={() => setSelectedBusNumber(null)} hitSlop={9}><MaterialIcons name="close" size={20} color="#52708D" /></Pressable></View><View style={styles.selectedDivider} /><View style={styles.detailRow}><MaterialIcons name="my-location" size={17} color="#1479E8" /><Text style={styles.detailText}>Position: {selectedBus.latitude.toFixed(5)}, {selectedBus.longitude.toFixed(5)}</Text></View><View style={styles.detailRow}><MaterialIcons name="place" size={17} color="#829AB1" /><View style={styles.detailCopy}><Text style={styles.detailLabel}>NEXT STOP</Text><Text style={styles.detailText}>Not published by the public live portal</Text></View></View><Pressable onPress={shareSelectedBus} style={({ pressed }) => [styles.shareButton, pressed && styles.pressed]}><MaterialIcons name="share" size={18} color="#1479E8" /><Text style={styles.shareButtonText}>Share live location</Text></Pressable><Text style={styles.selectedHint}>Shares only the selected bus number, current coordinates, and source—never device identifiers. No next-stop ETA is inferred.</Text></View> : <View style={styles.tapHint}><MaterialIcons name="touch-app" size={18} color="#1479E8" /><Text style={styles.tapHintText}>Tap any bus icon on the map to see its live details.</Text></View>}
 
@@ -120,9 +171,16 @@ const locationStyles = StyleSheet.create({
   refreshRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 9, marginTop: 14 },
   freshnessBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 7, paddingHorizontal: 9, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.1)", borderWidth: 1, borderColor: "rgba(175,207,239,0.35)", maxWidth: "64%" },
   freshnessText: { color: "#D5E8F8", fontSize: 10, fontWeight: "800", flexShrink: 1 },
-  centerButton: { position: "absolute", right: 12, bottom: 12, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.96)", borderWidth: 1, borderColor: "#CDE5FF" },
+  mapActions: { position: "absolute", right: 12, bottom: 12, gap: 8, alignItems: "flex-end" },
+  centerButton: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.96)", borderWidth: 1, borderColor: "#CDE5FF" },
   centerButtonDisabled: { opacity: 0.72 },
   centerButtonText: { color: "#1479E8", fontSize: 11, fontWeight: "900" },
+  autoFollowButton: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.96)", borderWidth: 1, borderColor: "#CDE5FF" },
+  autoFollowButtonActive: { backgroundColor: "#1479E8", borderColor: "#1479E8" },
+  autoFollowText: { color: "#FFFFFF" },
   locationMessage: { flexDirection: "row", gap: 8, padding: 12, marginTop: 12, backgroundColor: "#FFF9EF", borderWidth: 1, borderColor: "#F8D7A9", borderRadius: 14 },
   locationMessageText: { flex: 1, color: "#7D540E", fontSize: 12, lineHeight: 18, fontWeight: "600" },
+  followNotice: { flexDirection: "row", alignItems: "center", gap: 8, padding: 10, marginTop: 10, borderRadius: 12, backgroundColor: "#EAF9F1" },
+  followDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#1C9A65" },
+  followNoticeText: { flex: 1, color: "#1C7B52", fontSize: 11, lineHeight: 16, fontWeight: "700" },
 });

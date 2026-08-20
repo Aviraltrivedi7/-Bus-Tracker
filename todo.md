@@ -110,3 +110,6 @@
 - [x] Add clear initial-loading and refresh-in-progress feedback while live GPS data is requested.
 - [x] Show the exact public GPS update timestamp beside live map refresh controls.
 - [x] Add a permission-safe Center on Me control that recenters the native live map on the rider’s current location.
+- [x] Add a distinct animated current-location marker with a subtle pulse on the native live map.
+- [x] Show nearby saved routes and favourite stops as source-backed custom map markers after locating the rider.
+- [x] Add a foreground-only auto-follow control that continuously recenters the map while the rider moves.

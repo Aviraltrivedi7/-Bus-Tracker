@@ -29,6 +29,11 @@ describe("favourite stop preferences", () => {
     expect(bumped).toEqual([expect.objectContaining({ id: "ke1", kind: "route" }), expect.objectContaining({ id: "iit", kind: "stop" })]);
   });
 
+  it("migrates persisted preferences with no pinned-route field and retains pinned route IDs", () => {
+    expect(mergeTransitPreferences({}).pinnedRouteIds).toEqual([]);
+    expect(mergeTransitPreferences({ pinnedRouteIds: ["ke1"] }).pinnedRouteIds).toEqual(["ke1"]);
+  });
+
   it("keeps per-stop radius overrides alongside the global default", () => {
     expect(mergeTransitPreferences({ favoriteStopRadii: { "sanjeev-nagar": 500 } }).favoriteStopRadii).toEqual({ "sanjeev-nagar": 500 });
   });

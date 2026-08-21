@@ -121,3 +121,6 @@
 - [x] Add subtle haptic feedback for nearby-marker taps and Auto-follow state changes.
 - [x] Show the source-backed rider-to-vehicle distance in the selected live-bus detail card.
 - [x] Persist and display recent route and stop selections in the live-map quick search experience.
+- [x] Convert frequent route search selections into persisted pinned favourites.
+- [x] Display nearby saved favourite stops in search using a permission-safe foreground rider location.
+- [x] Add a one-tap selected-bus card action that recenters the live map on the tracked vehicle.

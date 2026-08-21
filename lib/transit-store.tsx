@@ -19,6 +19,7 @@ type TransitStore = TransitPreferences & {
   setRemoteRegistrationStatus: (status: "idle" | "registering" | "registered" | "unavailable" | "error") => void;
   refreshRemoteRegistration: () => void;
   recordRouteView: (routeId: string) => void;
+  togglePinnedRoute: (routeId: string) => void;
   recordRecentSearch: (entry: RecentSearch) => void;
   clearRecentSearches: () => void;
   markAlertsRead: () => void;
@@ -146,6 +147,7 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     setRemoteRegistrationStatus: updateRemoteRegistrationStatus,
     refreshRemoteRegistration: () => setRemoteRegistrationRevision((revision) => revision + 1),
     recordRouteView: (routeId) => updatePreferences((current) => ({ ...current, viewedRoutes: rememberRoute(current.viewedRoutes, routeId) })),
+    togglePinnedRoute: (routeId) => updatePreferences((current) => ({ ...current, pinnedRouteIds: toggleId(current.pinnedRouteIds, routeId) })),
     recordRecentSearch: (entry) => updatePreferences((current) => ({ ...current, recentSearches: rememberRecentSearch(current.recentSearches, entry) })),
     clearRecentSearches: () => updatePreferences((current) => ({ ...current, recentSearches: [] })),
     markAlertsRead: () => updatePreferences((current) => ({ ...current, alertsRead: true })),

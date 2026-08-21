@@ -28,6 +28,7 @@ export type TransitPreferences = {
   favoriteStopRadii: Record<string, 500 | 1000>;
   favoriteStopNicknames: Record<string, string>;
   recentSearches: RecentSearch[];
+  pinnedRouteIds: string[];
   viewedRoutes: string[];
   alertsRead: boolean;
   inAppAlertsEnabled: boolean;
@@ -49,6 +50,7 @@ export const defaultTransitPreferences: TransitPreferences = {
   favoriteStopRadii: {},
   favoriteStopNicknames: {},
   recentSearches: [],
+  pinnedRouteIds: [],
   viewedRoutes: [],
   alertsRead: false,
   inAppAlertsEnabled: true,
@@ -64,7 +66,10 @@ export function toggleId(items: string[], value: string) {
 }
 
 export function mergeTransitPreferences(saved: Partial<TransitPreferences> | null | undefined): TransitPreferences {
-  return { ...defaultTransitPreferences, ...saved };
+  const migratedPinnedRouteIds = Array.isArray(saved?.pinnedRouteIds)
+    ? saved.pinnedRouteIds
+    : saved?.recentSearches?.filter((entry) => entry.kind === "route").map((entry) => entry.id) ?? [];
+  return { ...defaultTransitPreferences, ...saved, pinnedRouteIds: migratedPinnedRouteIds };
 }
 
 export function rememberRoute(items: string[], routeId: string) {

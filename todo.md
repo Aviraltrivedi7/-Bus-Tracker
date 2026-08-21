@@ -127,4 +127,4 @@
 - [x] Add a device-default maps handoff for walking directions to nearby saved stops.
 - [x] Add a selected-bus route-fit action that zooms the live map to the full published route path.
 - [x] Add persisted drag-and-drop ordering for pinned favourite routes.
-- [ ] Push the validated complete project to the user-supplied GitHub repository.
+- [x] Push the validated complete project to the user-supplied GitHub repository.

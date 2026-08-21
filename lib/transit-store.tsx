@@ -20,6 +20,7 @@ type TransitStore = TransitPreferences & {
   refreshRemoteRegistration: () => void;
   recordRouteView: (routeId: string) => void;
   togglePinnedRoute: (routeId: string) => void;
+  reorderPinnedRoutes: (orderedRouteIds: string[]) => void;
   recordRecentSearch: (entry: RecentSearch) => void;
   clearRecentSearches: () => void;
   markAlertsRead: () => void;
@@ -148,6 +149,12 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     refreshRemoteRegistration: () => setRemoteRegistrationRevision((revision) => revision + 1),
     recordRouteView: (routeId) => updatePreferences((current) => ({ ...current, viewedRoutes: rememberRoute(current.viewedRoutes, routeId) })),
     togglePinnedRoute: (routeId) => updatePreferences((current) => ({ ...current, pinnedRouteIds: toggleId(current.pinnedRouteIds, routeId) })),
+    reorderPinnedRoutes: (orderedRouteIds) => updatePreferences((current) => {
+      const knownPinned = new Set(current.pinnedRouteIds);
+      const reordered = orderedRouteIds.filter((routeId) => knownPinned.has(routeId));
+      const remaining = current.pinnedRouteIds.filter((routeId) => !reordered.includes(routeId));
+      return { ...current, pinnedRouteIds: [...reordered, ...remaining] };
+    }),
     recordRecentSearch: (entry) => updatePreferences((current) => ({ ...current, recentSearches: rememberRecentSearch(current.recentSearches, entry) })),
     clearRecentSearches: () => updatePreferences((current) => ({ ...current, recentSearches: [] })),
     markAlertsRead: () => updatePreferences((current) => ({ ...current, alertsRead: true })),

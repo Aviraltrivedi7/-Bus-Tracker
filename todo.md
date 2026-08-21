@@ -124,3 +124,7 @@
 - [x] Convert frequent route search selections into persisted pinned favourites.
 - [x] Display nearby saved favourite stops in search using a permission-safe foreground rider location.
 - [x] Add a one-tap selected-bus card action that recenters the live map on the tracked vehicle.
+- [x] Add a device-default maps handoff for walking directions to nearby saved stops.
+- [x] Add a selected-bus route-fit action that zooms the live map to the full published route path.
+- [x] Add persisted drag-and-drop ordering for pinned favourite routes.
+- [ ] Push the validated complete project to the user-supplied GitHub repository.

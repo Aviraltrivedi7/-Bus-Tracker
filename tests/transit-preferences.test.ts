@@ -34,6 +34,10 @@ describe("favourite stop preferences", () => {
     expect(mergeTransitPreferences({ pinnedRouteIds: ["ke1"] }).pinnedRouteIds).toEqual(["ke1"]);
   });
 
+  it("retains an explicitly persisted pinned-route ordering", () => {
+    expect(mergeTransitPreferences({ pinnedRouteIds: ["ke2", "ke1"] }).pinnedRouteIds).toEqual(["ke2", "ke1"]);
+  });
+
   it("keeps per-stop radius overrides alongside the global default", () => {
     expect(mergeTransitPreferences({ favoriteStopRadii: { "sanjeev-nagar": 500 } }).favoriteStopRadii).toEqual({ "sanjeev-nagar": 500 });
   });

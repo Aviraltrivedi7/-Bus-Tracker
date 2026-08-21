@@ -5,13 +5,13 @@ import MapView, { Marker, Polyline } from "react-native-maps";
 export type MapPoint = { latitude: number; longitude: number };
 export type MapRegion = MapPoint & { latitudeDelta: number; longitudeDelta: number };
 export type NearbyTransitMarker = MapPoint & { id: string; kind: "saved-route" | "favourite-stop"; title: string; detail: string; routeId: string; stopId?: string };
-export type LiveMapHandle = { animateToRegion: (region: MapRegion, duration?: number) => void };
+export type LiveMapHandle = { animateToRegion: (region: MapRegion, duration?: number) => void; fitToCoordinates: (coordinates: MapPoint[]) => void };
 export type LiveMapProps = { path: MapPoint[]; vehicles: (MapPoint & { busNumber: string; routeCode: string })[]; region: MapRegion; selectedBusNumber?: string | null; onVehiclePress?: (busNumber: string) => void; userLocation?: MapPoint | null; nearbyMarkers?: NearbyTransitMarker[]; onNearbyMarkerPress?: (marker: NearbyTransitMarker) => void };
 
 export const LiveMap = forwardRef<LiveMapHandle, LiveMapProps>(function LiveMap({ path, vehicles, region, selectedBusNumber, onVehiclePress, userLocation, nearbyMarkers = [], onNearbyMarkerPress }, ref) {
   const mapRef = useRef<MapView>(null);
   const pulse = useRef(new Animated.Value(0.6)).current;
-  useImperativeHandle(ref, () => ({ animateToRegion: (nextRegion, duration = 550) => mapRef.current?.animateToRegion(nextRegion, duration) }), []);
+  useImperativeHandle(ref, () => ({ animateToRegion: (nextRegion, duration = 550) => mapRef.current?.animateToRegion(nextRegion, duration), fitToCoordinates: (coordinates) => { if (coordinates.length) mapRef.current?.fitToCoordinates(coordinates, { edgePadding: { top: 54, right: 42, bottom: 70, left: 42 }, animated: true }); } }), []);
   useEffect(() => {
     if (!userLocation) return;
     const animation = Animated.loop(Animated.sequence([

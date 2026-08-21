@@ -116,3 +116,6 @@
 - [x] Add a bottom sheet with route or favourite-stop detail when a nearby custom marker is selected.
 - [x] Add a persisted Settings slider that controls the source-backed nearby-marker search radius.
 - [x] Monitor foreground battery level and automatically pause Auto-follow below 20% charge.
+- [x] Show the rider’s distance to the nearest source-backed live bus on the live map.
+- [x] Add a direct live-map shortcut for route and stop search.
+- [x] Add subtle haptic feedback for nearby-marker taps and Auto-follow state changes.

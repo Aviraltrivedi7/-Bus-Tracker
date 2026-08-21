@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTransitPreferences, mergeTransitPreferences, toggleId } from "../lib/transit-preferences";
+import { defaultTransitPreferences, mergeTransitPreferences, rememberRecentSearch, toggleId } from "../lib/transit-preferences";
 
 describe("favourite stop preferences", () => {
   it("adds and removes a favourite stop without duplicates", () => {
@@ -21,6 +21,12 @@ describe("favourite stop preferences", () => {
   it("persists the selected nearby saved-transit marker radius", () => {
     expect(mergeTransitPreferences({ nearbyMarkerRadiusMeters: 2000 }).nearbyMarkerRadiusMeters).toBe(2000);
     expect(mergeTransitPreferences({}).nearbyMarkerRadiusMeters).toBe(4000);
+  });
+
+  it("keeps the six most recent unique route and stop search selections", () => {
+    const items = rememberRecentSearch([{ id: "ke1", kind: "route", label: "Sanjeev Nagar → IIT", detail: "Live GPS route" }], { id: "iit", kind: "stop", label: "IIT", detail: "2 imported routes" });
+    const bumped = rememberRecentSearch(items, { id: "ke1", kind: "route", label: "Sanjeev Nagar → IIT", detail: "Live GPS route" });
+    expect(bumped).toEqual([expect.objectContaining({ id: "ke1", kind: "route" }), expect.objectContaining({ id: "iit", kind: "stop" })]);
   });
 
   it("keeps per-stop radius overrides alongside the global default", () => {

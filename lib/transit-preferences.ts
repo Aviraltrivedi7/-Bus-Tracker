@@ -10,6 +10,13 @@ export type SyncHistoryEntry = {
   detail: string;
 };
 
+export type RecentSearch = {
+  id: string;
+  kind: "route" | "stop";
+  label: string;
+  detail: string;
+};
+
 export type TransitPreferences = {
   savedRoutes: string[];
   alertedRoutes: string[];
@@ -20,6 +27,7 @@ export type TransitPreferences = {
   nearbyMarkerRadiusMeters: 500 | 1000 | 2000 | 3000 | 4000 | 5000;
   favoriteStopRadii: Record<string, 500 | 1000>;
   favoriteStopNicknames: Record<string, string>;
+  recentSearches: RecentSearch[];
   viewedRoutes: string[];
   alertsRead: boolean;
   inAppAlertsEnabled: boolean;
@@ -40,6 +48,7 @@ export const defaultTransitPreferences: TransitPreferences = {
   nearbyMarkerRadiusMeters: 4000,
   favoriteStopRadii: {},
   favoriteStopNicknames: {},
+  recentSearches: [],
   viewedRoutes: [],
   alertsRead: false,
   inAppAlertsEnabled: true,
@@ -60,4 +69,8 @@ export function mergeTransitPreferences(saved: Partial<TransitPreferences> | nul
 
 export function rememberRoute(items: string[], routeId: string) {
   return [routeId, ...items.filter((item) => item !== routeId)].slice(0, 6);
+}
+
+export function rememberRecentSearch(items: RecentSearch[], entry: RecentSearch) {
+  return [entry, ...items.filter((item) => item.id !== entry.id || item.kind !== entry.kind)].slice(0, 6);
 }

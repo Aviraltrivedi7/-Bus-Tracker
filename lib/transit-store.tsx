@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
-import { defaultTransitPreferences, mergeTransitPreferences, rememberRoute, toggleId, type SavedDataSyncOperation, type SyncHistoryEntry, type TransitPreferences } from "@/lib/transit-preferences";
+import { defaultTransitPreferences, mergeTransitPreferences, rememberRecentSearch, rememberRoute, toggleId, type RecentSearch, type SavedDataSyncOperation, type SyncHistoryEntry, type TransitPreferences } from "@/lib/transit-preferences";
 
 type TransitStore = TransitPreferences & {
   isReady: boolean;
@@ -19,6 +19,8 @@ type TransitStore = TransitPreferences & {
   setRemoteRegistrationStatus: (status: "idle" | "registering" | "registered" | "unavailable" | "error") => void;
   refreshRemoteRegistration: () => void;
   recordRouteView: (routeId: string) => void;
+  recordRecentSearch: (entry: RecentSearch) => void;
+  clearRecentSearches: () => void;
   markAlertsRead: () => void;
   setInAppAlertsEnabled: (enabled: boolean) => void;
   refreshSnapshot: () => void;
@@ -144,6 +146,8 @@ export function TransitStoreProvider({ children }: PropsWithChildren) {
     setRemoteRegistrationStatus: updateRemoteRegistrationStatus,
     refreshRemoteRegistration: () => setRemoteRegistrationRevision((revision) => revision + 1),
     recordRouteView: (routeId) => updatePreferences((current) => ({ ...current, viewedRoutes: rememberRoute(current.viewedRoutes, routeId) })),
+    recordRecentSearch: (entry) => updatePreferences((current) => ({ ...current, recentSearches: rememberRecentSearch(current.recentSearches, entry) })),
+    clearRecentSearches: () => updatePreferences((current) => ({ ...current, recentSearches: [] })),
     markAlertsRead: () => updatePreferences((current) => ({ ...current, alertsRead: true })),
     setInAppAlertsEnabled: (enabled) => updatePreferences((current) => ({ ...current, inAppAlertsEnabled: enabled })),
     refreshSnapshot: () => setLastRefreshed(new Date().toISOString()),

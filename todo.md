@@ -119,3 +119,5 @@
 - [x] Show the rider’s distance to the nearest source-backed live bus on the live map.
 - [x] Add a direct live-map shortcut for route and stop search.
 - [x] Add subtle haptic feedback for nearby-marker taps and Auto-follow state changes.
+- [x] Show the source-backed rider-to-vehicle distance in the selected live-bus detail card.
+- [x] Persist and display recent route and stop selections in the live-map quick search experience.
